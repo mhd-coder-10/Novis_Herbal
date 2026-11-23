@@ -1,4 +1,5 @@
 import { AuthService } from '../services/authService.js';
+import { getAuthCookieOptions } from '../utils/cookieOptions.js';
 
 // @route POST /api/auth/register
 export const register = async (req, res) => {
@@ -17,6 +18,9 @@ export const register = async (req, res) => {
 export const verifyOtp = async (req, res) => {
   try {
     const result = await AuthService.verifyOtp(req.body);
+    if (result.token) {
+      res.cookie('novise_token', result.token, getAuthCookieOptions());
+    }
     res.json({ success: true, ...result });
   } catch (error) {
     res.status(error.statusCode || 500).json({ 
@@ -43,6 +47,9 @@ export const resendOtp = async (req, res) => {
 export const login = async (req, res) => {
   try {
     const result = await AuthService.loginUser(req.body);
+    if (result.token) {
+      res.cookie('novise_token', result.token, getAuthCookieOptions());
+    }
     res.json({ success: true, ...result });
   } catch (error) {
     res.status(error.statusCode || 500).json({ 
@@ -51,6 +58,16 @@ export const login = async (req, res) => {
       isUnverified: error.isUnverified || false,
       email: error.email || undefined
     });
+  }
+};
+
+// @route POST /api/auth/logout
+export const logout = async (req, res) => {
+  try {
+    res.clearCookie('novise_token', getAuthCookieOptions());
+    res.json({ success: true, message: 'Logged out successfully' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 

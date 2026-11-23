@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { useAuthStore } from '../store/useAuthStore';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
 
@@ -7,17 +8,19 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  withCredentials: true, // Securely sends httpOnly cookies directly to the backend
 });
 
-// Attach JWT token to requests if present
+// Request interceptor
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('novise_token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
   // If sending FormData (file uploads), let the browser set multipart/form-data with boundary
   if (config.data instanceof FormData) {
     delete config.headers['Content-Type'];
+  }
+  // Attach token from in-memory store if available (never stored in localStorage)
+  const memoryToken = useAuthStore.getState().token;
+  if (memoryToken && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${memoryToken}`;
   }
   return config;
 });

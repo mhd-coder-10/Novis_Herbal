@@ -105,7 +105,7 @@ export function App() {
     }
   }, [location.pathname]);
 
-  const { loadUser, user, isAuthenticated } = useAuthStore();
+  const { loadUser, user, isAuthenticated, isLoading } = useAuthStore();
   const { fetchCMS } = useCMSStore();
   const { fetchProducts } = useProductStore();
 
@@ -210,6 +210,17 @@ export function App() {
 
   // Render Admin View
   if (location.pathname.startsWith('/admin') && location.pathname !== '/admin-login') {
+    if (isLoading) {
+      return (
+        <div className="min-h-screen bg-slate-900 flex items-center justify-center">
+          <div className="flex flex-col items-center space-y-3">
+            <div className="w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full animate-spin"></div>
+            <p className="text-xs text-slate-400 font-mono">Verifying secure session...</p>
+          </div>
+        </div>
+      );
+    }
+
     if (!isAuthenticated || (user?.role !== 'admin' && user?.role !== 'staff')) {
       return (
         <>

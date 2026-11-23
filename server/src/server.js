@@ -1,11 +1,19 @@
 import dotenv from 'dotenv';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Load environment variables reliably from both current directory and server/.env
+dotenv.config();
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+
 import app from './app.js';
 import { connectDB } from './config/db.js';
 import { AdminService } from './services/adminService.js';
 import { NotificationService } from './services/notificationService.js';
-
-// Load environment variables - updated for marketplaces
-dotenv.config();
 
 // Connect to database & guard Super Admin account
 await connectDB();
