@@ -1,0 +1,121 @@
+name: Novise CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  # 1. CI JOB: Test, Validate Syntax & Build Client & Server
+  test-and-build:
+    name: Build & Verify (Frontend + Backend)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js Environment (v20)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      # --- BACKEND CHECKS ---
+      - name: Install Backend Dependencies
+        working-directory: server
+        run: |
+          npm ci || npm install
+
+      - name: Validate Backend JavaScript Syntax
+        working-directory: server
+        run: |
+          echo "Checking JavaScript syntax across all server files..."
+          node -c src/server.js src/app.js
+          node -c src/routes/index.js src/routes/*.js
+          node -c src/controllers/*.js
+          node -c src/services/*.js
+          node -c src/models/*.js
+          node -c src/middleware/*.js
+          echo "All backend files passed syntax verification!"
+
+      # --- FRONTEND CHECKS & BUILD ---
+      - name: Install Frontend Dependencies
+        working-directory: client
+        run: |
+          npm ci || npm install
+
+      - name: Build Frontend (TypeScript + Vite)
+        working-directory: client
+        env:
+          VITE_API_BASE_URL: https://novise-api.onrender.com/api
+          VITE_SERVER_URL: https://novise-api.onrender.com
+          VITE_RAZORPAY_KEY_ID: rzp_test_U3fod9vHy4ZuUf
+        run: |
+          npm run build
+          echo "Frontend build generated successfully in client/dist!"
+
+  # 2. CD JOB: Deploy Backend to Render
+  deploy-backend-render:
+    name: Deploy Backend (Render)
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Trigger Render Deploy Hook
+        run: |
+          if [ -n "${{ secrets.RENDER_DEPLOY_HOOK_URL }}" ]; then
+            echo "Triggering zero-downtime deployment on Render..."
+            RESPONSE=$(curl -s -w "\nHTTP_STATUS:%{http_code}" -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}")
+            STATUS=$(echo "$RESPONSE" | grep "HTTP_STATUS" | cut -d':' -f2)
+            echo "Render Response Code: $STATUS"
+            if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 300 ]; then
+              echo "Render deploy triggered successfully!"
+            else
+              echo "Warning: Render deploy hook returned status $STATUS"
+              echo "$RESPONSE"
+            fi
+          else
+            echo "Notice: RENDER_DEPLOY_HOOK_URL secret not yet set in GitHub."
+            echo "If your Render service has Auto-Deploy from GitHub enabled, it will deploy automatically on push."
+            echo "To trigger deployments explicitly via this pipeline, add RENDER_DEPLOY_HOOK_URL in GitHub repo Settings > Secrets."
+          fi
+
+  # 3. CD JOB: Deploy Frontend to Vercel
+  deploy-frontend-vercel:
+    name: Deploy Frontend (Vercel)
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Trigger Vercel Deploy Hook
+        run: |
+          if [ -n "${{ secrets.VERCEL_DEPLOY_HOOK_URL }}" ]; then
+            echo "Triggering production deployment on Vercel..."
+            RESPONSE=$(curl -s -w "\nHTTP_STATUS:%{http_code}" -X POST "${{ secrets.VERCEL_DEPLOY_HOOK_URL }}")
+            STATUS=$(echo "$RESPONSE" | grep "HTTP_STATUS" | cut -d':' -f2)
+            echo "Vercel Response Code: $STATUS"
+            if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 300 ]; then
+              echo "Vercel deploy triggered successfully!"
+            else
+              echo "Warning: Vercel deploy hook returned status $STATUS"
+              echo "$RESPONSE"
+            fi
+          else
+            echo "Notice: VERCEL_DEPLOY_HOOK_URL secret not yet set in GitHub."
+            echo "If your Vercel project is directly connected to this GitHub repo, Vercel deploys automatically on push."
+            echo "To trigger deployments explicitly via this pipeline, add VERCEL_DEPLOY_HOOK_URL in GitHub repo Settings > Secrets."
+          fi
