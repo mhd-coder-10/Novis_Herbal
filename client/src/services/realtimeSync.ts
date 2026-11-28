@@ -1,6 +1,7 @@
 import { useCMSStore } from '../store/useCMSStore';
 import { useNotificationStore } from '../store/useNotificationStore';
 import { useAuthStore } from '../store/useAuthStore';
+import { API_BASE_URL } from './api';
 
 export type LiveEventType =
   | 'CMS_UPDATED'
@@ -204,8 +205,7 @@ export const initRealtimeSync = () => {
     if (isCleaningUp) return;
 
     try {
-      const serverUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
-      const sseUrl = `${serverUrl}/realtime/stream`;
+      const sseUrl = `${API_BASE_URL}/realtime/stream`;
 
       eventSource = new EventSource(sseUrl);
 

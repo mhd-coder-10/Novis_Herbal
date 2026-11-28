@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Order } from '../../types';
-import api, { getFullImageUrl, getFallbackProductImage } from '../../services/api';
+import api, { getFullImageUrl, getFallbackProductImage, API_BASE_URL } from '../../services/api';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useWishlistStore } from '../../store/useWishlistStore';
 import { appConfig } from '../../config/appConfig';
@@ -488,8 +488,7 @@ export const MyOrdersPage: React.FC<MyOrdersProps> = ({ onNavigate }) => {
   };
 
   const handleDownloadInvoice = (orderId: string) => {
-    const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
-    window.open(`${apiBase}/orders/${orderId}/invoice`, '_blank');
+    window.open(`${API_BASE_URL}/orders/${orderId}/invoice`, '_blank');
   };
 
   // Dedicated Full Page View for Delivery Issue & Damage Report (Full-Width Responsive 12-Col Layout)

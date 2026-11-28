@@ -53,6 +53,5 @@ const offlineSaleSchema = new mongoose.Schema({
 });
 
 offlineSaleSchema.index({ saleDate: -1 });
-offlineSaleSchema.index({ saleId: 1 });
 
 export default mongoose.model('OfflineSale', offlineSaleSchema);

@@ -1,7 +1,16 @@
 import axios from 'axios';
 import { useAuthStore } from '../store/useAuthStore';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+// Unified Backend URL: accepts VITE_SERVER_URL (with or without /api)
+const rawUrl = (
+  import.meta.env.VITE_SERVER_URL ||
+  import.meta.env.VITE_BACKEND_URL ||
+  import.meta.env.VITE_API_BASE_URL ||
+  'http://localhost:5000'
+).trim();
+
+export const SERVER_URL = rawUrl.replace(/\/api\/?$/, '').replace(/\/+$/, '');
+export const API_BASE_URL = `${SERVER_URL}/api`;
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -40,8 +49,7 @@ export const getFullImageUrl = (path: string | undefined, nameOrSlug?: string): 
     return getFallbackProductImage(nameOrSlug);
   }
   if (path.startsWith('http') || path.startsWith('blob:') || path.startsWith('data:')) return path;
-  const serverUrl = import.meta.env.VITE_SERVER_URL || 'http://localhost:5000';
-  return `${serverUrl}${path.startsWith('/') ? path : `/${path}`}`;
+  return `${SERVER_URL}${path.startsWith('/') ? path : `/${path}`}`;
 };
 
 export default api;

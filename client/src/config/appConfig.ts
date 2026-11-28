@@ -1,4 +1,5 @@
 import { useCMSStore } from '../store/useCMSStore';
+import { API_BASE_URL, SERVER_URL } from '../services/api';
 
 /**
  * Centralized Application Configuration
@@ -6,9 +7,9 @@ import { useCMSStore } from '../store/useCMSStore';
  * Fallbacks to client/.env variables (VITE_*) if CMS is not yet loaded.
  */
 export const appConfig = {
-  // Backend Endpoints
-  apiBaseUrl: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api',
-  serverUrl: import.meta.env.VITE_SERVER_URL || 'http://localhost:5000',
+  // Backend Endpoints (Unified from single VITE_SERVER_URL)
+  apiBaseUrl: API_BASE_URL,
+  serverUrl: SERVER_URL,
 
   // Payment Gateway Keys
   razorpayKeyId: import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_novise_sample_key',
@@ -103,7 +104,7 @@ export const appConfig = {
       cms?.storeSettings?.supportEmail ||
       cms?.policies?.contactUs?.email ||
       import.meta.env.VITE_SUPPORT_EMAIL ||
-      'support@novise.in'
+      'novisherbal@gmail.com'
     );
   },
 
