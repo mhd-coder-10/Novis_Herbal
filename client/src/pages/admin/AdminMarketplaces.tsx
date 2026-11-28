@@ -131,12 +131,14 @@ export const AdminMarketplaces: React.FC = () => {
     message: string;
   } | null>(null);
 
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
+
   const fetchData = async () => {
     setIsLoading(true);
     try {
       const [mpRes, prodRes] = await Promise.all([
-        api.get('/marketplaces'),
-        api.get('/products?limit=100')
+        api.get('/marketplaces', { params: { _t: Date.now() } }),
+        api.get('/products?limit=100', { params: { _t: Date.now() } })
       ]);
 
       if (mpRes.data?.success) {
@@ -150,6 +152,19 @@ export const AdminMarketplaces: React.FC = () => {
       toast.error(err.response?.data?.message || 'Could not load marketplace channels');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleManualRefresh = async () => {
+    setIsManualRefreshing(true);
+    const minSpinPromise = new Promise(resolve => setTimeout(resolve, 800));
+    try {
+      await Promise.all([fetchData(), minSpinPromise]);
+      toast.success('Marketplaces refreshed from database');
+    } catch {
+      await minSpinPromise;
+    } finally {
+      setIsManualRefreshing(false);
     }
   };
 
@@ -671,11 +686,12 @@ export const AdminMarketplaces: React.FC = () => {
                       <div className="flex items-center space-x-2.5">
                         <button
                           type="button"
-                          onClick={fetchData}
-                          className="p-2.5 border border-slate-200 hover:bg-slate-50 rounded-2xl transition cursor-pointer text-slate-600"
-                          title="Refresh"
+                          onClick={handleManualRefresh}
+                          disabled={isManualRefreshing || isLoading}
+                          className="p-2.5 border border-slate-200 hover:bg-slate-50 rounded-2xl transition cursor-pointer text-slate-600 disabled:opacity-60"
+                          title="Refresh Marketplaces from Database"
                         >
-                          <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+                          <RefreshCw className={`w-4 h-4 ${(isManualRefreshing || isLoading) ? 'animate-spin' : ''}`} />
                         </button>
 
                         <button

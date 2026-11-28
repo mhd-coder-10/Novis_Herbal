@@ -143,6 +143,8 @@ export const AdminCustomers: React.FC<AdminCustomersProps> = ({
   const [notificationCustomer, setNotificationCustomer] = useState<{ _id?: string; email?: string; name?: string } | null>(null);
 
   // Fetch Customers
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
+
   const fetchCustomers = async () => {
     setIsLoading(true);
     try {
@@ -150,6 +152,7 @@ export const AdminCustomers: React.FC<AdminCustomersProps> = ({
       if (searchQuery.trim()) params.append('search', searchQuery.trim());
       if (statusFilter !== 'all') params.append('status', statusFilter);
       if (verifiedFilter !== 'all') params.append('verified', verifiedFilter);
+      params.append('_t', Date.now().toString());
 
       const res = await api.get(`/admin/customers?${params.toString()}`);
       if (res.data?.success) {
@@ -163,6 +166,19 @@ export const AdminCustomers: React.FC<AdminCustomersProps> = ({
       toast.error(err.response?.data?.message || 'Failed to load customer directory', 'Admin Customers');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleManualRefresh = async () => {
+    setIsManualRefreshing(true);
+    const minSpinPromise = new Promise(resolve => setTimeout(resolve, 800));
+    try {
+      await Promise.all([fetchCustomers(), minSpinPromise]);
+      toast.success('Customer directory refreshed from database');
+    } catch {
+      await minSpinPromise;
+    } finally {
+      setIsManualRefreshing(false);
     }
   };
 
@@ -401,11 +417,13 @@ export const AdminCustomers: React.FC<AdminCustomersProps> = ({
               </select>
 
               <button
-                onClick={fetchCustomers}
-                className="p-2 text-slate-500 hover:text-forest-900 hover:bg-slate-100 rounded-xl transition"
-                title="Refresh Directory"
+                type="button"
+                onClick={handleManualRefresh}
+                disabled={isManualRefreshing || isLoading}
+                className="p-2 text-slate-500 hover:text-forest-900 hover:bg-slate-100 rounded-xl transition cursor-pointer disabled:opacity-60"
+                title="Refresh Directory from Database"
               >
-                <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-4 h-4 ${(isManualRefreshing || isLoading) ? 'animate-spin' : ''}`} />
               </button>
             </div>
           </div>

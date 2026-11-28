@@ -70,11 +70,12 @@ export const AdminCredentials: React.FC = () => {
   });
   const [showEditPassword, setShowEditPassword] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
 
   const fetchAdmins = async () => {
     setIsLoading(true);
     try {
-      const res = await api.get('/admin/credentials');
+      const res = await api.get('/admin/credentials', { params: { _t: Date.now() } });
       if (res.data?.success) {
         setAdmins(res.data.admins || []);
       }
@@ -82,6 +83,19 @@ export const AdminCredentials: React.FC = () => {
       toast.error(err.response?.data?.message || 'Failed to fetch admin credentials', 'Error');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleManualRefresh = async () => {
+    setIsManualRefreshing(true);
+    const minSpinPromise = new Promise(resolve => setTimeout(resolve, 800));
+    try {
+      await Promise.all([fetchAdmins(), minSpinPromise]);
+      toast.success('Admin credentials refreshed from database');
+    } catch {
+      await minSpinPromise;
+    } finally {
+      setIsManualRefreshing(false);
     }
   };
 
@@ -302,12 +316,13 @@ export const AdminCredentials: React.FC = () => {
                 Authorized Accounts ({admins.length})
               </h2>
               <button
-                onClick={fetchAdmins}
-                disabled={isLoading}
-                className="p-1.5 text-slate-400 hover:text-forest-900 transition rounded-lg hover:bg-slate-50 cursor-pointer"
-                title="Refresh list"
+                type="button"
+                onClick={handleManualRefresh}
+                disabled={isManualRefreshing || isLoading}
+                className="p-1.5 text-slate-400 hover:text-forest-900 transition rounded-lg hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                title="Refresh list from Database"
               >
-                <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-4 h-4 ${(isManualRefreshing || isLoading) ? 'animate-spin' : ''}`} />
               </button>
             </div>
 

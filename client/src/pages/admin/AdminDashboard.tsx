@@ -18,9 +18,11 @@ import {
   ExternalLink,
   ShieldCheck,
   Star,
-  Settings
+  Settings,
+  RefreshCw
 } from 'lucide-react';
 import api from '../../services/api';
+import { toast } from '../../store/useToastStore';
 
 interface DashboardStats {
   totalRevenue: number;
@@ -47,21 +49,38 @@ interface AdminDashboardProps {
     const [stats, setStats] = useState<DashboardStats | null>(null);
     const [recentOrders, setRecentOrders] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [isManualRefreshing, setIsManualRefreshing] = useState(false);
+
+    const fetchStats = async () => {
+      try {
+        const res = await api.get('/dashboard/stats', {
+          params: { _t: Date.now() }
+        });
+        if (res.data?.success) {
+          setStats(res.data.stats);
+          setRecentOrders(res.data.recentOrders || []);
+        }
+      } catch (err) {
+        console.error('Failed to load admin stats:', err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    const handleManualRefresh = async () => {
+      setIsManualRefreshing(true);
+      const minSpinPromise = new Promise(resolve => setTimeout(resolve, 800));
+      try {
+        await Promise.all([fetchStats(), minSpinPromise]);
+        toast.success('Dashboard analytics refreshed from database');
+      } catch {
+        await minSpinPromise;
+      } finally {
+        setIsManualRefreshing(false);
+      }
+    };
 
     useEffect(() => {
-      const fetchStats = async () => {
-        try {
-          const res = await api.get('/dashboard/stats');
-          if (res.data?.success) {
-            setStats(res.data.stats);
-            setRecentOrders(res.data.recentOrders || []);
-          }
-        } catch (err) {
-          console.error('Failed to load admin stats:', err);
-        } finally {
-          setIsLoading(false);
-        }
-      };
       fetchStats();
     }, []);
 
@@ -105,7 +124,17 @@ interface AdminDashboardProps {
           </div>
 
           {/* Quick Action Shortcuts */}
-          <div className="flex flex-wrap gap-2.5 z-10 self-start md:self-auto">
+          <div className="flex flex-wrap items-center gap-2.5 z-10 self-start md:self-auto">
+            <button
+              type="button"
+              onClick={handleManualRefresh}
+              disabled={isManualRefreshing || isLoading}
+              className="p-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl border border-white/20 transition cursor-pointer disabled:opacity-60"
+              title="Refresh Analytics from Database"
+            >
+              <RefreshCw className={`w-4 h-4 ${(isManualRefreshing || isLoading) ? 'animate-spin' : ''}`} />
+            </button>
+
             <button
               onClick={() => onNavigateToTab('products')}
               className="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-gradient-to-r from-gold-500 to-amber-500 hover:from-gold-600 hover:to-amber-600 text-forest-950 font-black text-xs sm:text-sm rounded-xl shadow-md transition transform hover:scale-[1.02]"

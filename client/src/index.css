@@ -358,16 +358,25 @@
 
   /* Reset main application shells so they never trap or crop content */
   #root,
+  #root *,
+  .admin-panel,
+  .admin-panel *,
+  main,
+  main * {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  #root,
   #root > div,
   .admin-panel,
   .admin-panel > div,
-  main {
-    overflow: visible !important;
-    height: auto !important;
-    max-height: none !important;
-    min-height: 0 !important;
+  main,
+  main > div {
     position: static !important;
     display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
     padding: 0 !important;
     margin: 0 !important;
     border: none !important;
@@ -386,7 +395,7 @@
     max-height: none !important;
     overflow: visible !important;
     margin: 0 !important;
-    padding: 8mm 6mm !important;
+    padding: 6mm 4mm !important;
     background: #ffffff !important;
     color: #0f172a !important;
     font-size: 10.5px !important;
@@ -394,6 +403,13 @@
     box-shadow: none !important;
     border-radius: 0 !important;
     box-sizing: border-box !important;
+  }
+
+  .printable-report div {
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+    position: static !important;
   }
 
   /* Tables: natural multi-page flow with repeating header */

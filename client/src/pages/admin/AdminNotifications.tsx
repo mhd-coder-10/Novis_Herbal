@@ -152,6 +152,8 @@ export const AdminNotifications: React.FC = () => {
     setCurrentPage(1);
   }, [activeTab, searchQuery]);
 
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
+
   const fetchSentNotifications = async () => {
     try {
       setIsLoading(true);
@@ -160,7 +162,8 @@ export const AdminNotifications: React.FC = () => {
           tab: activeTab,
           page: currentPage,
           limit: pageSize,
-          search: searchQuery.trim()
+          search: searchQuery.trim(),
+          _t: Date.now()
         }
       });
 
@@ -175,6 +178,19 @@ export const AdminNotifications: React.FC = () => {
       toast.error(err.response?.data?.message || 'Failed to fetch notifications', 'Error');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleManualRefresh = async () => {
+    setIsManualRefreshing(true);
+    const minSpinPromise = new Promise(resolve => setTimeout(resolve, 800));
+    try {
+      await Promise.all([fetchSentNotifications(), minSpinPromise]);
+      toast.success('Notifications refreshed from database');
+    } catch {
+      await minSpinPromise;
+    } finally {
+      setIsManualRefreshing(false);
     }
   };
 
@@ -273,12 +289,12 @@ export const AdminNotifications: React.FC = () => {
         <div className="flex items-center space-x-2.5 self-start md:self-auto shrink-0">
           <button
             type="button"
-            onClick={fetchSentNotifications}
-            disabled={isLoading}
-            className="p-2.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-xl transition shadow-xs cursor-pointer"
-            title="Refresh List"
+            onClick={handleManualRefresh}
+            disabled={isManualRefreshing || isLoading}
+            className="p-2.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-xl transition shadow-xs cursor-pointer disabled:opacity-60"
+            title="Refresh List from Database"
           >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${(isManualRefreshing || isLoading) ? 'animate-spin' : ''}`} />
           </button>
 
           <button

@@ -67,33 +67,44 @@ export class FinanceService {
 
     // 1. Parallelize all 4 collections using lean() and selective projections for maximum speed
     const [orders, offlineSales, mfgExpenses, operatingExpenses] = await Promise.all([
-        Order.find(orderQuery)
-          .select('orderId createdAt pricing.totalAmount pricing.shippingFee customerDetails.fullName shippingAddress.city shippingAddress.state paymentInfo.method paymentInfo.status orderStatus')
-          .sort({ createdAt: -1 })
-          .lean(),
-        OfflineSale.find(offlineQuery).sort({ saleDate: -1 }).lean(),
-        ManufacturingExpense.find(mfgQuery).sort({ expenseDate: -1 }).lean(),
-        OperatingExpense.find(opQuery).sort({ expenseDate: -1 }).lean()
-      ]);
+      Order.find(orderQuery)
+        .select('orderId createdAt pricing.totalAmount pricing.shippingFee customerDetails.fullName shippingAddress.city shippingAddress.state paymentInfo.method paymentInfo.status orderStatus')
+        .sort({ createdAt: -1 })
+        .lean(),
+      OfflineSale.find(offlineQuery).sort({ saleDate: -1 }).lean(),
+      ManufacturingExpense.find(mfgQuery).sort({ expenseDate: -1 }).lean(),
+      OperatingExpense.find(opQuery).sort({ expenseDate: -1 }).lean()
+    ]);
 
     const grossSalesValue = orders.reduce((sum, o) => sum + (Number(o.pricing?.totalAmount) || 0), 0);
     const offlineGrossValue = offlineSales.reduce((sum, s) => sum + (Number(s.totalAmount) || 0), 0);
 
     // Online Earned (Realized) Revenue
-    const realizedOrders = orders.filter(o =>
-      o.orderStatus !== 'CANCELLED' &&
-      (o.paymentInfo?.status === 'PAID' || o.orderStatus === 'DELIVERED')
-    );
+    const isCancelledOrder = (o) =>
+      ['CANCELLED', 'CANCELLATION_REQUESTED', 'RTO_COMPLETED', 'RETURNED_TO_SELLER', 'RETURNED'].includes(o.orderStatus) ||
+      ['NOT_APPLICABLE', 'REFUNDED', 'CANCELLED'].includes(o.paymentInfo?.status);
+
+    const isPaidOrder = (o) =>
+      !isCancelledOrder(o) &&
+      (
+        o.paymentInfo?.status === 'PAID' ||
+        (o.paymentInfo?.method === 'COD' && o.orderStatus === 'DELIVERED' && o.paymentInfo?.status !== 'PENDING')
+      );
+
+    const realizedOrders = orders.filter(isPaidOrder);
     const realizedRevenue = realizedOrders.reduce((sum, o) => sum + (Number(o.pricing?.totalAmount) || 0), 0);
 
     // Offline Earned (Realized) Revenue & Due
     const offlineRealizedRevenue = offlineSales.reduce((sum, s) => sum + (Number(s.amountPaid) || 0), 0);
     const offlinePendingDue = offlineSales.reduce((sum, s) => sum + (Number(s.amountDue) || 0), 0);
 
-    // Outstanding Receivables: Online COD in-transit + Offline Credit/Due
-    const onlinePendingReceivables = orders
-      .filter(o => o.paymentInfo?.method === 'COD' && o.orderStatus !== 'CANCELLED' && o.orderStatus !== 'DELIVERED' && o.orderStatus !== 'RETURNED')
-      .reduce((sum, o) => sum + (Number(o.pricing?.totalAmount) || 0), 0);
+    // Outstanding Receivables: Online pending orders + Offline Credit/Due
+    const pendingOrders = orders.filter(o => !isCancelledOrder(o) && !isPaidOrder(o));
+    const onlinePendingReceivables = pendingOrders.reduce((sum, o) => {
+      const total = Number(o.pricing?.totalAmount) || 0;
+      const paid = Number(o.amountPaid) || 0;
+      return sum + (o.amountDue !== undefined && o.amountDue > 0 ? Number(o.amountDue) : Math.max(0, total - paid));
+    }, 0);
     const pendingReceivables = onlinePendingReceivables + offlinePendingDue;
 
     // Refunded & Returned Value
@@ -197,16 +208,27 @@ export class FinanceService {
 
     // 1. Online Sales Metrics
     const onlineGross = orders.reduce((sum, o) => sum + (Number(o.pricing?.totalAmount) || 0), 0);
-    const paidOrders = orders.filter(o => o.orderStatus !== 'CANCELLED' && (o.paymentInfo?.status === 'PAID' || o.orderStatus === 'DELIVERED'));
+
+    const isCancelledSalesOrder = (o) =>
+      ['CANCELLED', 'CANCELLATION_REQUESTED', 'RTO_COMPLETED', 'RETURNED_TO_SELLER', 'RETURNED'].includes(o.orderStatus) ||
+      ['NOT_APPLICABLE', 'REFUNDED', 'CANCELLED'].includes(o.paymentInfo?.status);
+
+    const isPaidSalesOrder = (o) =>
+      !isCancelledSalesOrder(o) &&
+      (
+        o.paymentInfo?.status === 'PAID' ||
+        (o.paymentInfo?.method === 'COD' && o.orderStatus === 'DELIVERED' && o.paymentInfo?.status !== 'PENDING')
+      );
+
+    const paidOrders = orders.filter(isPaidSalesOrder);
     const onlineRealized = paidOrders.reduce((sum, o) => sum + (Number(o.pricing?.totalAmount) || 0), 0);
 
-    const pendingCODOrders = orders.filter(o =>
-      o.paymentInfo?.method === 'COD' &&
-      o.orderStatus !== 'CANCELLED' &&
-      o.orderStatus !== 'DELIVERED' &&
-      o.orderStatus !== 'RETURNED'
-    );
-    const onlinePendingDue = pendingCODOrders.reduce((sum, o) => sum + (Number(o.pricing?.totalAmount) || 0), 0);
+    const pendingOrders = orders.filter(o => !isCancelledSalesOrder(o) && !isPaidSalesOrder(o));
+    const onlinePendingDue = pendingOrders.reduce((sum, o) => {
+      const total = Number(o.pricing?.totalAmount) || 0;
+      const paid = Number(o.amountPaid) || 0;
+      return sum + (o.amountDue !== undefined && o.amountDue > 0 ? Number(o.amountDue) : Math.max(0, total - paid));
+    }, 0);
 
     const returnedOrders = orders.filter(o => o.orderStatus === 'RETURNED' || o.paymentInfo?.status === 'REFUNDED');
     const onlineReturned = returnedOrders.reduce((sum, o) => sum + (Number(o.pricing?.totalAmount) || 0), 0);

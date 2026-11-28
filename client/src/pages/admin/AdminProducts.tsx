@@ -19,7 +19,8 @@ import {
   ShieldCheck,
   Search,
   SlidersHorizontal,
-  ArrowLeft
+  ArrowLeft,
+  RefreshCw
 } from 'lucide-react';
 import { Product } from '../../types';
 import api, { getFullImageUrl, getFallbackProductImage } from '../../services/api';
@@ -175,10 +176,17 @@ export const AdminProducts: React.FC = () => {
     }
   };
 
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
+
   const fetchProducts = async () => {
     setIsLoading(true);
     try {
-      const res = await api.get('/products?includeUnpublished=true');
+      const res = await api.get('/products', {
+        params: {
+          includeUnpublished: true,
+          _t: Date.now()
+        }
+      });
       if (res.data?.success) {
         setProducts(res.data.products);
       }
@@ -186,6 +194,19 @@ export const AdminProducts: React.FC = () => {
       console.error(err);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleManualRefresh = async () => {
+    setIsManualRefreshing(true);
+    const minSpinPromise = new Promise(resolve => setTimeout(resolve, 800));
+    try {
+      await Promise.all([fetchProducts(), minSpinPromise]);
+      toast.success('Product catalog refreshed from database');
+    } catch {
+      await minSpinPromise;
+    } finally {
+      setIsManualRefreshing(false);
     }
   };
 
@@ -403,13 +424,24 @@ export const AdminProducts: React.FC = () => {
               <p className="text-xs text-slate-500">Manage prices, MRP, stock levels, parcel weights, and image galleries.</p>
             </div>
 
-            <button
-              onClick={handleOpenAddModal}
-              className="px-5 py-2.5 bg-forest-900 text-gold-400 hover:bg-forest-950 font-bold text-xs uppercase tracking-wider rounded-xl transition shadow-md shadow-forest-900/10 flex items-center space-x-2 cursor-pointer shrink-0"
-            >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span>Add New Product</span>
-            </button>
+            <div className="flex items-center space-x-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleManualRefresh}
+                disabled={isManualRefreshing || isLoading}
+                className="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition cursor-pointer disabled:opacity-60"
+                title="Refresh Product Catalog from Database"
+              >
+                <RefreshCw className={`w-4 h-4 ${(isManualRefreshing || isLoading) ? 'animate-spin' : ''}`} />
+              </button>
+              <button
+                onClick={handleOpenAddModal}
+                className="px-5 py-2.5 bg-forest-900 text-gold-400 hover:bg-forest-950 font-bold text-xs uppercase tracking-wider rounded-xl transition shadow-md shadow-forest-900/10 flex items-center space-x-2 cursor-pointer shrink-0"
+              >
+                <Plus className="w-4 h-4 stroke-[2.5]" />
+                <span>Add New Product</span>
+              </button>
+            </div>
           </div>
 
           {notification && (

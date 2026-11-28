@@ -49,11 +49,12 @@ export const AdminReviews: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'all' | 'approved' | 'hidden'>('all');
   const [ratingFilter, setRatingFilter] = useState<number | 'all'>('all');
   const [mediaFilter, setMediaFilter] = useState<'all' | 'with-media'>('all');
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
 
   const fetchReviews = async () => {
     setIsLoading(true);
     try {
-      const res = await api.get('/reviews/admin/all');
+      const res = await api.get('/reviews/admin/all', { params: { _t: Date.now() } });
       if (res.data?.success) {
         setReviews(res.data.reviews || []);
       }
@@ -62,6 +63,19 @@ export const AdminReviews: React.FC = () => {
       toast.error('Failed to load customer reviews', 'Error');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleManualRefresh = async () => {
+    setIsManualRefreshing(true);
+    const minSpinPromise = new Promise(resolve => setTimeout(resolve, 800));
+    try {
+      await Promise.all([fetchReviews(), minSpinPromise]);
+      toast.success('Reviews refreshed from database');
+    } catch {
+      await minSpinPromise;
+    } finally {
+      setIsManualRefreshing(false);
     }
   };
 
@@ -201,12 +215,13 @@ export const AdminReviews: React.FC = () => {
 
             <div className="flex items-center space-x-2.5">
               <button
-                onClick={fetchReviews}
-                disabled={isLoading}
+                type="button"
+                onClick={handleManualRefresh}
+                disabled={isManualRefreshing || isLoading}
                 className="inline-flex items-center space-x-1.5 px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs rounded-xl border border-slate-200/90 shadow-2xs transition cursor-pointer disabled:opacity-50"
-                title="Refresh reviews list"
+                title="Refresh reviews list from Database"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 ${(isManualRefreshing || isLoading) ? 'animate-spin' : ''}`} />
                 <span>Refresh</span>
               </button>
             </div>
