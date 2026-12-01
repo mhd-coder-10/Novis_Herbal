@@ -10,6 +10,11 @@ import routes from './routes/index.js';
 const app = express();
 
 // Allowed origins for CORS with credentials
+const configuredClientUrls = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map(u => u.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
 const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:3000',
@@ -17,27 +22,29 @@ const allowedOrigins = [
   'http://127.0.0.1:5173',
   'http://127.0.0.1:3000',
   'http://127.0.0.1:5000',
-  process.env.CLIENT_URL
-].filter(Boolean);
+  ...configuredClientUrls
+];
 
 // Global Middleware
 app.use(cors({
   origin: (origin, callback) => {
     // Allow non-browser requests (e.g. mobile apps, curl, server-to-server)
     if (!origin) return callback(null, true);
-      if (
-        allowedOrigins.includes(origin) ||
-        process.env.NODE_ENV !== 'production' ||
-        origin.startsWith('http://localhost:') ||
-        origin.startsWith('http://127.0.0.1:')
-      ) {
-        return callback(null, true);
-      }
-      return callback(new Error('Not allowed by CORS'));
-    },
-    credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-        allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept']
+  const sanitizedOrigin = origin.replace(/\/+$/, '');
+  if(
+    allowedOrigins.includes(sanitizedOrigin) ||
+      allowedOrigins.includes(origin) ||
+      process.env.NODE_ENV !== 'production' ||
+      sanitizedOrigin.startsWith('http://localhost:') ||
+      sanitizedOrigin.startsWith('http://127.0.0.1:')
+    ) {
+  return callback(null, true);
+}
+    return callback(new Error('Not allowed by CORS'));
+  },
+credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept']
   }));
 app.options('*', cors());
 app.use(cookieParserMiddleware);

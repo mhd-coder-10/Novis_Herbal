@@ -40,6 +40,7 @@ import { useWishlistStore } from '../../store/useWishlistStore';
 import { useNotificationStore, isNotificationActive } from '../../store/useNotificationStore';
 import api, { getFullImageUrl } from '../../services/api';
 import { AddressItem, Review, ReviewMedia } from '../../types';
+import { appConfig } from '../../config/appConfig';
 import { toast } from '../../store/useToastStore';
 import { sanitizePhoneNumber, isValidIndianPhone, handlePhoneKeyDown } from '../../utils/phoneValidation';
 import { ReviewCard } from '../../components/storefront/ReviewCard';
@@ -1693,7 +1694,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
                               </span>
                               {notif.data.trackingUrl && (
                                 <a
-                                  href={notif.data.trackingUrl}
+                                  href={appConfig.resolveTrackingUrl(notif.data.trackingUrl, notif.data.courier)}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   onClick={(e) => e.stopPropagation()}

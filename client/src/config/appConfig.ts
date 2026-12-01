@@ -142,10 +142,39 @@ export const appConfig = {
   },
 
   get defaultTrackingPortal(): string {
-  return(
+    return (
       import.meta.env.VITE_DEFAULT_TRACKING_PORTAL ||
-    'https://www.indiapost.gov.in/'
+      'https://www.indiapost.gov.in/'
     );
+  },
+
+  /**
+   * Resolves a safe tracking portal URL, replacing legacy/broken URLs
+   * (such as track.novise.in or old India Post SharePoint links) with
+   * the configured VITE_DEFAULT_TRACKING_PORTAL from frontend .env.
+   */
+  resolveTrackingUrl(trackingUrl?: string, courierName?: string): string {
+    const raw = (trackingUrl || '').trim();
+    const courier = (courierName || '').trim().toLowerCase();
+
+    const isLegacyOrInvalid =
+      !raw ||
+      raw.includes('track.novise.in') ||
+      raw.includes('_layouts/15') ||
+      raw.includes('/VAS/Pages/') ||
+      !raw.startsWith('http');
+
+    if (
+      isLegacyOrInvalid ||
+      !courier ||
+      courier.includes('india post') ||
+      courier.includes('speed post') ||
+      raw.includes('indiapost.gov.in')
+    ) {
+      return this.defaultTrackingPortal;
+    }
+
+    return raw;
   },
 
 /**

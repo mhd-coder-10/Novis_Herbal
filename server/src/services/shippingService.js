@@ -31,8 +31,14 @@ export class ShippingService {
 
     const assignedCourier = (courierName || 'India Post').trim();
     const cleanTrackingNo = trackingNumber.trim();
-    const finalTrackingUrl = (trackingUrl && trackingUrl.trim())
-      ? trackingUrl.trim()
+    const trimmedUrl = (trackingUrl || '').trim();
+    const isLegacyTrackingUrl =
+      !trimmedUrl ||
+      trimmedUrl.includes('track.novise.in') ||
+      trimmedUrl.includes('_layouts/15') ||
+      trimmedUrl.includes('/VAS/Pages/');
+    const finalTrackingUrl = !isLegacyTrackingUrl
+      ? trimmedUrl
       : (process.env.DEFAULT_TRACKING_PORTAL || 'https://www.indiapost.gov.in/');
     const dispatchTime = dispatchedAt ? new Date(dispatchedAt) : new Date();
 

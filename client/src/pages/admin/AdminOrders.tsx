@@ -935,9 +935,13 @@ export const AdminOrders: React.FC<AdminOrdersProps> = ({
     setTrackingNumber(order.shipment?.trackingNumber || order.shipment?.awbCode || '');
 
     // Automatically sanitize / update tracking URL:
-    // If empty or if it contains the legacy broken URL ('_layouts/15' or '/VAS/Pages/'), reset to system default from .env!
+    // If empty or if it contains legacy broken URLs ('track.novise.in', '_layouts/15', '/VAS/Pages/'), reset to system default!
     const rawUrl = order.shipment?.trackingUrl || '';
-    const isLegacyOrEmpty = !rawUrl || rawUrl.includes('_layouts/15') || rawUrl.includes('/VAS/Pages/');
+    const isLegacyOrEmpty =
+      !rawUrl ||
+      rawUrl.includes('track.novise.in') ||
+      rawUrl.includes('_layouts/15') ||
+      rawUrl.includes('/VAS/Pages/');
     setTrackingPortalUrl(isLegacyOrEmpty ? getDefaultTrackingUrl(courier) : rawUrl);
 
     setTrackingDispatchDate(order.shipment?.dispatchedAt ? new Date(order.shipment.dispatchedAt).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10));
@@ -951,7 +955,7 @@ export const AdminOrders: React.FC<AdminOrdersProps> = ({
     if (newCourier === 'Other') {
       const eff = customCourierName.trim();
       setTrackingCourierName(eff || 'Other Courier');
-      if (!trackingPortalUrl || trackingPortalUrl === systemDefaultTrackingUrl || trackingPortalUrl.includes('_layouts/15')) {
+      if (!trackingPortalUrl || trackingPortalUrl === systemDefaultTrackingUrl || trackingPortalUrl.includes('_layouts/15') || trackingPortalUrl.includes('track.novise.in')) {
         setTrackingPortalUrl('');
       }
     } else {
@@ -1023,9 +1027,7 @@ export const AdminOrders: React.FC<AdminOrdersProps> = ({
 
     const trackingNo = order.shipment?.trackingNumber || order.shipment?.awbCode || 'Pending';
     const courier = order.shipment?.courierName || 'India Post';
-    const trackUrl = (order.shipment?.trackingUrl && !order.shipment.trackingUrl.includes('_layouts/15'))
-      ? order.shipment.trackingUrl
-      : systemDefaultTrackingUrl;
+    const trackUrl = appConfig.resolveTrackingUrl(order.shipment?.trackingUrl, courier);
     const customerName = order.shippingAddress?.fullName || order.customerDetails?.fullName || 'Customer';
     const itemsText = (order.items || []).map(it => `• ${it.name} (Qty: ${it.quantity})`).join('\n');
     const dispatchDate = order.shipment?.dispatchedAt ? new Date(order.shipment.dispatchedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -2393,7 +2395,7 @@ export const AdminOrders: React.FC<AdminOrdersProps> = ({
 
                           <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
                             <a
-                              href={selectedOrder.shipment?.trackingUrl || 'https://www.indiapost.gov.in/'}
+                              href={appConfig.resolveTrackingUrl(selectedOrder.shipment?.trackingUrl, selectedOrder.shipment?.courierName)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl transition"

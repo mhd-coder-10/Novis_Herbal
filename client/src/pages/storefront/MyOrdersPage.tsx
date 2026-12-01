@@ -1313,7 +1313,7 @@ export const MyOrdersPage: React.FC<MyOrdersProps> = ({ onNavigate }) => {
                               </div>
 
                               <a
-                                href={order.shipment.trackingUrl || appConfig.defaultTrackingPortal}
+                                href={appConfig.resolveTrackingUrl(order.shipment.trackingUrl, order.shipment.courierName)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center justify-center space-x-1.5 px-3.5 py-1.5 bg-forest-900 hover:bg-forest-950 text-gold-400 font-bold text-xs rounded-xl transition shadow-xs shrink-0 cursor-pointer"

@@ -410,7 +410,15 @@ export const sendOrderDispatchedEmail = async (order, note = '') => {
   const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
   const courier = order.shipment?.courierName || 'India Post';
   const trackingNumber = order.shipment?.trackingNumber || order.shipment?.awbCode || 'Assigned on Dispatch';
-  const trackingUrl = order.shipment?.trackingUrl || process.env.DEFAULT_TRACKING_PORTAL || 'https://www.indiapost.gov.in/';
+  const rawTrackingUrl = (order.shipment?.trackingUrl || '').trim();
+  const isLegacyTrackingUrl =
+    !rawTrackingUrl ||
+    rawTrackingUrl.includes('track.novise.in') ||
+    rawTrackingUrl.includes('_layouts/15') ||
+    rawTrackingUrl.includes('/VAS/Pages/');
+  const trackingUrl = isLegacyTrackingUrl
+    ? (process.env.DEFAULT_TRACKING_PORTAL || 'https://www.indiapost.gov.in/')
+    : rawTrackingUrl;
   const estimatedDelivery = cms?.storeSettings?.estimatedDeliveryText || '3-5 Business Days';
 
   const subject = `Your Order #${order.orderId} Has Been Dispatched via ${courier} - ${storeName}`;
