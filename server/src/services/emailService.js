@@ -1,9 +1,14 @@
+import axios from 'axios';
 import nodemailer from 'nodemailer';
 import CMS from '../models/CMS.js';
 
 /**
- * Novise Professional Nodemailer Email Service
- * High-converting luxury botanical templates for:
+ * Novise Professional Transactional Email Service
+ * Supports:
+ * 1. Brevo Transactional Email HTTP API v3 (Recommended for Render / Cloud Hosting)
+ * 2. Nodemailer SMTP Fallback (Local / Custom SMTP servers)
+ *
+ * Templates included:
  * 1. Customer OTP Email Verification
  * 2. Customer Order Confirmation
  * 3. Store Admin Order Alert
@@ -62,12 +67,99 @@ const getTransporter = () => {
   return null;
 };
 
-// Generic mail sender with fallback console logging & dynamic reply-to
+/**
+ * Parse EMAIL_FROM (e.g. "Novise Herbal <novisherbal@gmail.com>") into { name, email }
+ */
+const parseSenderFromEnv = () => {
+  const fallbackEmail = process.env.SMTP_USER || 'novisherbal@gmail.com';
+  const rawFrom = (process.env.EMAIL_FROM || '').trim().replace(/^["']|["']$/g, '');
+
+  if (!rawFrom) {
+    return { name: 'Novis Herbal', email: fallbackEmail };
+  }
+
+  const match = rawFrom.match(/^(.*)<([^>]+)>$/);
+  if (match) {
+    const parsedName = match[1].trim().replace(/^["']|["']$/g, '') || 'Novis Herbal';
+    const parsedEmail = match[2].trim() || fallbackEmail;
+    return { name: parsedName, email: parsedEmail };
+  }
+
+  if (rawFrom.includes('@')) {
+    return { name: 'Novis Herbal', email: rawFrom };
+  }
+
+  return { name: 'Novis Herbal', email: fallbackEmail };
+};
+
+/**
+ * Send email via Brevo Transactional Email API v3 (HTTPS port 443 - works on Render)
+ */
+const sendViaBrevoApi = async ({ to, subject, htmlContent, replyTo }) => {
+  const apiKey = (process.env.BREVO_API_KEY || '').trim();
+  if (!apiKey || apiKey.includes('your_brevo')) {
+    return null;
+  }
+
+  const sender = parseSenderFromEnv();
+  const recipients = (Array.isArray(to) ? to : String(to || '').split(','))
+    .map(addr => String(addr).trim())
+    .filter(addr => addr.includes('@'))
+    .map(email => ({ email }));
+
+  if (recipients.length === 0) {
+    return { success: false, error: 'No valid recipient email provided' };
+  }
+
+  const payload = {
+    sender,
+    to: recipients,
+    subject,
+    htmlContent
+  };
+
+  if (replyTo && String(replyTo).includes('@')) {
+    payload.replyTo = { email: String(replyTo).trim() };
+  }
+
+  try {
+    const response = await axios.post('https://api.brevo.com/v3/smtp/email', payload, {
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        'api-key': apiKey
+      },
+      timeout: 15000
+    });
+
+    const messageId = response.data?.messageId || 'brevo-sent';
+    console.log(`Email sent via Brevo: ID ${messageId} to ${recipients.map(r => r.email).join(', ')} (From: ${sender.email}, Reply-To: ${replyTo || 'N/A'})`);
+    return { success: true, messageId, provider: 'brevo' };
+  } catch (error) {
+    const apiErr = error.response?.data ? JSON.stringify(error.response.data) : error.message;
+    console.error(`Brevo email delivery failed to ${recipients.map(r => r.email).join(', ')}: ${apiErr}`);
+    return { success: false, error: apiErr, provider: 'brevo' };
+  }
+};
+
+// Generic mail sender: uses Brevo API first (works everywhere incl. Render), falls back to Nodemailer SMTP
 export const sendEmail = async ({ to, subject, htmlContent, replyTo }) => {
-  const transporter = getTransporter();
-  const from = process.env.EMAIL_FROM || '"Novis Herbal" <support@novise.in>';
+  const from = process.env.EMAIL_FROM || '"Novis Herbal" <novisherbal@gmail.com>';
   const dynamicReplyTo = replyTo || await getDynamicSupportEmail();
 
+  // 1. Use Brevo Transactional Email API v3 when BREVO_API_KEY is configured
+  const brevoKey = (process.env.BREVO_API_KEY || '').trim();
+  if (brevoKey && !brevoKey.includes('your_brevo')) {
+    return await sendViaBrevoApi({
+      to,
+      subject,
+      htmlContent,
+      replyTo: dynamicReplyTo
+    });
+  }
+
+  // 2. Fallback to Nodemailer SMTP (when BREVO_API_KEY is not set)
+  const transporter = getTransporter();
   if (!transporter) {
     console.log(`Email simulated: To=${to}, ReplyTo=${dynamicReplyTo}, Subject="${subject}"`);
     return { success: true, simulated: true };
@@ -81,8 +173,8 @@ export const sendEmail = async ({ to, subject, htmlContent, replyTo }) => {
       subject,
       html: htmlContent
     });
-    console.log(`Email sent: ID ${info.messageId} to ${to} (Reply-To: ${dynamicReplyTo})`);
-    return { success: true, messageId: info.messageId };
+    console.log(`Email sent via SMTP: ID ${info.messageId} to ${to} (Reply-To: ${dynamicReplyTo})`);
+    return { success: true, messageId: info.messageId, provider: 'smtp' };
   } catch (error) {
     console.error(`Email delivery failed to ${to}: ${error.message}`);
     return { success: false, error: error.message };

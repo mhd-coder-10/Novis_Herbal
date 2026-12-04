@@ -288,8 +288,8 @@ export class AdminService {
 
     const customerData = users.map(user => {
       const userOrders = orders.filter(
-        o => (o.user && String(o.user) === String(user._id)) || 
-             (o.customerDetails?.email && o.customerDetails.email.toLowerCase() === user.email.toLowerCase())
+        o => (o.user && String(o.user) === String(user._id)) ||
+          (o.customerDetails?.email && o.customerDetails.email.toLowerCase() === user.email.toLowerCase())
       );
 
       const totalSpent = userOrders
@@ -449,9 +449,9 @@ export class AdminService {
         status: 'ACTIVE_MANUAL'
       },
       emailMailer: {
-        provider: 'Google SMTP (Gmail)',
-        from: process.env.EMAIL_FROM || 'support@novise.in',
-        status: process.env.SMTP_USER ? 'CONNECTED' : 'DISABLED'
+        provider: process.env.BREVO_API_KEY ? 'Brevo Transactional API' : 'Google SMTP (Gmail)',
+        from: process.env.EMAIL_FROM || process.env.SMTP_USER || 'novisherbal@gmail.com',
+        status: (process.env.BREVO_API_KEY || process.env.SMTP_USER) ? 'CONNECTED' : 'DISABLED'
       },
       mediaStorage: {
         provider: 'Cloudinary CDN',
