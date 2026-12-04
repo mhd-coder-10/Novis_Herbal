@@ -65,38 +65,120 @@ Access URL: `http://localhost:5173/` ➔ Click **Admin Portal** or navigate dire
 
 ## 🚀 How to Run the Project
 
-### 1. Backend Server (`server/`)
+### Prerequisites
+- **Node.js** `v18+` & **npm**
+- **MongoDB Atlas** database cluster
+- **Cloudinary** account (for product & complaint media assets)
+- **Razorpay** account (Test or Live keys)
+- **Brevo** API key (recommended for transactional emails in production) or **Gmail App Password** (local SMTP fallback)
+
+### 1. Clone & Setup Backend Server (`server/`)
 ```bash
 cd server
 npm install
-npm run seed     # Seeds Admin, Categories, 3 Products & Images, CMS, Coupons
-node src/server.js
 ```
-Runs at: `http://localhost:5000`
+Create `server/.env` (refer to the Backend Environment Variables section below or copy from `server/.env.example`), then run:
+```bash
+# Optional: Seed initial Admin, Products, CMS & Coupons
+npm run seed
 
-### 2. Frontend Client (`client/`)
+# Optional: Restore default Super Admin account if needed
+npm run restore-admin
+
+# Start Backend in Development mode (nodemon)
+npm run dev
+
+# Or start Backend in Production mode
+npm start
+```
+Backend runs at: `http://localhost:5000` (API Base: `http://localhost:5000/api`)
+
+### 2. Setup & Run Frontend Client (`client/`)
+Open a new terminal window:
 ```bash
 cd client
 npm install
-npm run dev
 ```
-Runs at: `http://localhost:5173`
+Create `client/.env` (refer to the Frontend Environment Variables section below), then run:
+```bash
+# Start Frontend Development Server (Vite)
+npm run dev
+
+# Build for Production (TypeScript check + Vite bundle)
+npm run build
+```
+Frontend runs at: `http://localhost:5173`
 
 ---
 
 ## 🔐 Environment Variables
 
-### Backend (`server/.env`)
-- `PORT=5000`
-- `MONGO_URI` (MongoDB Atlas URI)
-- `JWT_SECRET`
-- `ADMIN_EMAIL` & `ADMIN_PASSWORD`
-- `RAZORPAY_KEY_ID` & `RAZORPAY_KEY_SECRET`
-- `DEFAULT_COURIER_NAME="India Post"`
-- `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`
+> **Note:** Never commit real `.env` files to GitHub. Keep real keys only in local `.env` files and your hosting dashboards (**Render** for backend, **Vercel** for frontend).
 
-### Frontend (`client/.env`)
-- `VITE_API_BASE_URL=http://localhost:5000/api`
-- `VITE_SERVER_URL=http://localhost:5000`
-- `VITE_RAZORPAY_KEY_ID=rzp_test_novise_sample_key`
-- `VITE_BRAND_NAME="Novis Herbal"`
+### 1. Backend (`server/.env` & Render Environment)
+
+```env
+# --- SERVER & CORS ---
+PORT=5000
+NODE_ENV=development
+CLIENT_URL=http://localhost:5173
+
+# --- DATABASE CONFIGURATION ---
+MONGO_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/novise_db?retryWrites=true&w=majority
+
+# --- AUTHENTICATION & SECURITY ---
+JWT_SECRET=<your_secure_jwt_secret_key>
+JWT_EXPIRES_IN=7d
+
+# --- DEFAULT SUPER ADMIN CREDENTIALS ---
+ADMIN_NAME=Novise Founder
+ADMIN_EMAIL=admin@novise.in
+ADMIN_PASSWORD=<your_secure_admin_password>
+
+# --- RAZORPAY PAYMENT GATEWAY ---
+RAZORPAY_KEY_ID=<your_razorpay_key_id>
+RAZORPAY_KEY_SECRET=<your_razorpay_key_secret>
+
+# --- COURIER & LOGISTICS (India Post / Courier Portals) ---
+DEFAULT_COURIER_NAME="India Post"
+DEFAULT_TRACKING_PORTAL="https://www.indiapost.gov.in/"
+
+# --- TRANSACTIONAL EMAIL (Brevo API Primary + Nodemailer SMTP Fallback) ---
+BREVO_API_KEY=<your_brevo_v3_api_key>
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=<your_verified_sender_email@gmail.com>
+SMTP_PASS=<your_16_char_gmail_app_password>
+EMAIL_FROM="Novise Herbal <your_verified_sender_email@gmail.com>"
+
+# --- CLOUDINARY MEDIA ASSETS ---
+CLOUDINARY_CLOUD_NAME=<your_cloudinary_cloud_name>
+CLOUDINARY_API_KEY=<your_cloudinary_api_key>
+CLOUDINARY_API_SECRET=<your_cloudinary_api_secret>
+CLOUDINARY_FOLDER=NOVISE_HERBAL
+```
+
+**Production (Render) Notes:**
+- Set `NODE_ENV=production`
+- Set `CLIENT_URL=https://novis-herbal.vercel.app` *(exact frontend origin without trailing slash)*
+- `BREVO_API_KEY` sends OTP, Order Confirmation, Cancellation, Admin Alert, and Dispatch emails over HTTPS (recommended on Render where SMTP ports are restricted), while `EMAIL_FROM` must match your Brevo-verified sender email.
+
+---
+
+### 2. Frontend (`client/.env` & Vercel Environment)
+
+```env
+# --- BACKEND SERVER URL (Single unified URL; /api is appended automatically) ---
+VITE_SERVER_URL=http://localhost:5000
+
+# --- RAZORPAY FRONTEND CHECKOUT KEY ---
+VITE_RAZORPAY_KEY_ID=<your_razorpay_key_id>
+
+# --- DEFAULT COURIER TRACKING PORTAL ---
+VITE_DEFAULT_TRACKING_PORTAL=https://www.indiapost.gov.in/
+```
+
+**Production (Vercel) Notes:**
+- Root Directory: `client` | Framework Preset: `Vite` | Build Command: `npm run build` | Output Directory: `dist`
+- Set `VITE_SERVER_URL=https://novis-herbal-api.onrender.com` *(your live Render backend URL)*
+- Store Name, Brand Tagline, Support Email, Phone, WhatsApp, Business Address, GST, and Shipping rules are dynamically fetched from MongoDB (`CMS`) and edited directly via **Admin Panel → Settings** (not stored in frontend `.env`).
