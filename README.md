@@ -157,12 +157,6 @@ CLOUDINARY_API_KEY=<your_cloudinary_api_key>
 CLOUDINARY_API_SECRET=<your_cloudinary_api_secret>
 CLOUDINARY_FOLDER=NOVISE_HERBAL
 ```
-
-**Production (Render) Notes:**
-- Set `NODE_ENV=production`
-- Set `CLIENT_URL=https://novis-herbal.vercel.app` *(exact frontend origin without trailing slash)*
-- `BREVO_API_KEY` sends OTP, Order Confirmation, Cancellation, Admin Alert, and Dispatch emails over HTTPS (recommended on Render where SMTP ports are restricted), while `EMAIL_FROM` must match your Brevo-verified sender email.
-
 ---
 
 ### 2. Frontend (`client/.env` & Vercel Environment)
@@ -178,7 +172,3 @@ VITE_RAZORPAY_KEY_ID=<your_razorpay_key_id>
 VITE_DEFAULT_TRACKING_PORTAL=https://www.indiapost.gov.in/
 ```
 
-**Production (Vercel) Notes:**
-- Root Directory: `client` | Framework Preset: `Vite` | Build Command: `npm run build` | Output Directory: `dist`
-- Set `VITE_SERVER_URL=https://novis-herbal-api.onrender.com` *(your live Render backend URL)*
-- Store Name, Brand Tagline, Support Email, Phone, WhatsApp, Business Address, GST, and Shipping rules are dynamically fetched from MongoDB (`CMS`) and edited directly via **Admin Panel → Settings** (not stored in frontend `.env`).
