@@ -15,18 +15,24 @@ import CMS from '../models/CMS.js';
  * 4. Customer Order Status & Delivery Updates
  */
 
+const PLACEHOLDER_EMAILS = ['support@novise.in', 'admin@novise.in', 'care@novise.in'];
+const isRealEmail = (email) =>
+  Boolean(email && email.includes('@') && !PLACEHOLDER_EMAILS.includes(email.trim().toLowerCase()));
+
 /**
  * Helper to dynamically resolve Store Support Email from Admin Settings
  */
 export const getDynamicSupportEmail = async () => {
   try {
     const cms = await CMS.findOne({ key: 'global_cms' }).lean();
-    if (cms?.storeSettings?.supportEmail) return cms.storeSettings.supportEmail.trim();
-    if (cms?.policies?.contactUs?.email) return cms.policies.contactUs.email.trim();
+    const sEmail = cms?.storeSettings?.supportEmail?.trim();
+    if (isRealEmail(sEmail)) return sEmail;
+    const cEmail = cms?.policies?.contactUs?.email?.trim();
+    if (isRealEmail(cEmail)) return cEmail;
   } catch (err) {
     // fallback
   }
-  return process.env.SUPPORT_EMAIL || 'support@novise.in';
+  return process.env.SUPPORT_EMAIL || parseSenderFromEnv().email;
 };
 
 /**
@@ -35,12 +41,16 @@ export const getDynamicSupportEmail = async () => {
 export const getDynamicAdminAlertEmail = async () => {
   try {
     const cms = await CMS.findOne({ key: 'global_cms' }).lean();
-    if (cms?.storeSettings?.supportEmail) return cms.storeSettings.supportEmail.trim();
-    if (cms?.policies?.contactUs?.email) return cms.policies.contactUs.email.trim();
+    const sEmail = cms?.storeSettings?.supportEmail?.trim();
+    if (isRealEmail(sEmail)) return sEmail;
+    const cEmail = cms?.policies?.contactUs?.email?.trim();
+    if (isRealEmail(cEmail)) return cEmail;
   } catch (err) {
     // fallback
   }
-  return process.env.ADMIN_EMAIL || 'admin@novise.in';
+  const envAdmin = process.env.ADMIN_EMAIL?.trim();
+  if (isRealEmail(envAdmin)) return envAdmin;
+  return parseSenderFromEnv().email;
 };
 
 const getTransporter = () => {
@@ -603,4 +613,114 @@ export const sendOrderStatusUpdateEmail = async (order, newStatus, note = '') =>
     return { success: true, skipped: true, reason: 'Status update emails only sent for DISPATCHED' };
   }
   return await sendOrderDispatchedEmail(order, note);
+};
+
+// 5. Customer Order Cancellation Email
+export const sendOrderCancelledEmail = async (order, cancelledBy = 'Customer') => {
+  const cms = await CMS.findOne({ key: 'global_cms' }).lean();
+  if (cms?.storeSettings?.enableOrderEmails === false) {
+    console.log('[EmailService] Order cancellation email skipped: disabled in Store Settings');
+    return { success: true, skipped: true };
+  }
+
+  const storeName = cms?.storeSettings?.storeName || 'Novis Herbal';
+  const supportEmail = await getDynamicSupportEmail();
+  const currencySymbol = cms?.storeSettings?.currencySymbol || '₹';
+  const clientUrl = (process.env.CLIENT_URL || 'http://localhost:5173').split(',')[0].trim().replace(/\/+$/, '');
+  const reason = order.cancellation?.reason || 'Order Cancelled';
+  const isPaid = order.paymentInfo?.status === 'PAID';
+  const subject = `Order Cancelled: #${order.orderId} - ${storeName}`;
+
+  const htmlContent = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <title>Order Cancelled - ${storeName}</title>
+      <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background-color: #FAF8F5; margin: 0; padding: 20px; color: #2C3E50; }
+        .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #ECE7E1; }
+        .header { background: #0B3B24; padding: 30px 24px; text-align: center; }
+        .logo { font-size: 26px; font-weight: 800; letter-spacing: 4px; color: #D4AF37; margin: 0; }
+        .content { padding: 32px 28px; }
+        .badge { display: inline-block; background: #FEE2E2; color: #991B1B; padding: 7px 16px; border-radius: 20px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; }
+        .box { background: #FAF8F5; border-radius: 12px; padding: 18px; margin: 20px 0; border: 1px solid #ECE7E1; font-size: 14px; line-height: 1.6; }
+        .btn { display: inline-block; background: #0B3B24; color: #D4AF37; padding: 14px 28px; border-radius: 8px; font-weight: bold; text-decoration: none; text-align: center; font-size: 14px; margin-top: 16px; }
+        .footer { background: #FAF8F5; padding: 20px; text-align: center; border-top: 1px solid #ECE7E1; font-size: 12px; color: #888888; }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <div class="header">
+          <h1 class="logo">NOVIS</h1>
+          <p style="color: #E0E7E2; font-size: 11px; text-transform: uppercase; letter-spacing: 2px; margin: 4px 0 0 0;">Botanical Hair Care</p>
+        </div>
+        <div class="content">
+          <div class="badge">ORDER CANCELLED</div>
+          <h2 style="color: #0B3B24; margin-top: 0;">Hello ${order.customerDetails?.fullName || 'Valued Customer'},</h2>
+          <p style="font-size: 15px; color: #333; line-height: 1.6;">
+            Your order <strong>#${order.orderId}</strong> has been cancelled (${cancelledBy}).
+          </p>
+          <div class="box">
+            <p style="margin: 0 0 8px 0;"><strong>Order Total:</strong> ${currencySymbol}${order.pricing?.totalAmount || 0} (${order.paymentInfo?.method || 'ONLINE'})</p>
+            <p style="margin: 0 0 8px 0;"><strong>Cancellation Reason:</strong> ${reason}</p>
+            <p style="margin: 0;"><strong>Refund Status:</strong> ${isPaid ? 'Refund initiated to your original payment method (3–5 business days).' : 'No payment was collected / Not applicable.'}</p>
+          </div>
+          <div style="text-align: center; margin-top: 24px;">
+            <a href="${clientUrl}/my-orders" class="btn" style="color: #D4AF37;">VIEW MY ORDERS ➔</a>
+          </div>
+        </div>
+        <div class="footer">
+          <p>© ${new Date().getFullYear()} ${storeName}. All Rights Reserved.</p>
+          <p>Need help? Contact us at <a href="mailto:${supportEmail}" style="color:#0B3B24; font-weight:bold;">${supportEmail}</a></p>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  return await sendEmail({ to: order.customerDetails?.email, subject, htmlContent });
+};
+
+// 6. Admin Order Cancellation / Request Alert Email
+export const sendAdminOrderCancelledEmail = async (order, cancelledBy = 'Customer', isRequest = false) => {
+  const cms = await CMS.findOne({ key: 'global_cms' }).lean();
+  if (cms?.storeSettings?.enableAdminAlerts === false) {
+    console.log('[EmailService] Admin cancellation alert skipped: disabled in Store Settings');
+    return { success: true, skipped: true };
+  }
+
+  const currencySymbol = cms?.storeSettings?.currencySymbol || '₹';
+  const adminEmail = await getDynamicAdminAlertEmail();
+  const clientUrl = (process.env.CLIENT_URL || 'http://localhost:5173').split(',')[0].trim().replace(/\/+$/, '');
+  const reason = order.cancellation?.reason || 'Not specified';
+  const subject = isRequest
+    ? `[Cancellation Requested] #${order.orderId} - ${currencySymbol}${order.pricing?.totalAmount || 0}`
+    : `[Order Cancelled] #${order.orderId} - ${currencySymbol}${order.pricing?.totalAmount || 0} (${cancelledBy})`;
+
+  const htmlContent = `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"><title>${subject}</title></head>
+    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background-color: #F4F6F8; margin: 0; padding: 20px; color: #2C3E50;">
+      <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #DCE2E6;">
+        <div style="background: #7F1D1D; padding: 20px 24px; color: #ffffff; font-size: 16px; font-weight: bold;">
+          NOVISE STORE ADMIN • ${isRequest ? 'CANCELLATION REQUESTED' : 'ORDER CANCELLED'}
+        </div>
+        <div style="padding: 24px; font-size: 14px; line-height: 1.6;">
+          <h2 style="color: #7F1D1D; margin-top: 0;">Order #${order.orderId}</h2>
+          <p><strong>Action By:</strong> ${cancelledBy}</p>
+          <p><strong>Customer:</strong> ${order.customerDetails?.fullName || 'Customer'} (${order.customerDetails?.email || 'N/A'}, ${order.customerDetails?.phone || 'N/A'})</p>
+          <p><strong>Amount & Payment:</strong> ${currencySymbol}${order.pricing?.totalAmount || 0} (${order.paymentInfo?.method || 'N/A'} - ${order.paymentInfo?.status || 'N/A'})</p>
+          <p><strong>Reason:</strong> ${reason}</p>
+          <div style="text-align: center; margin-top: 24px;">
+            <a href="${clientUrl}/admin/orders" style="display: inline-block; background: #0B3B24; color: #ffffff; padding: 12px 24px; border-radius: 6px; font-weight: bold; text-decoration: none;">OPEN ADMIN ORDERS</a>
+          </div>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  return await sendEmail({ to: adminEmail, subject, htmlContent });
 };

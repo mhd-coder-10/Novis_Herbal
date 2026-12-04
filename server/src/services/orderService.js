@@ -8,7 +8,9 @@ import { createRazorpayOrder, verifyRazorpaySignature } from './razorpayService.
 import {
   sendOrderConfirmationEmail,
   sendAdminOrderNotificationEmail,
-  sendOrderDispatchedEmail
+  sendOrderDispatchedEmail,
+  sendOrderCancelledEmail,
+  sendAdminOrderCancelledEmail
 } from './emailService.js';
 import { NotificationService } from './notificationService.js';
 import { sanitizePhoneNumber, isValidIndianPhone } from '../utils/phoneValidation.js';
@@ -705,6 +707,9 @@ export class OrderService {
         data: { orderId: order.orderId },
         actionUrl: '/my-orders'
       }).catch(err => console.error('[Customer Notification Error]:', err.message));
+    } else if (status === 'CANCELLED') {
+      sendOrderCancelledEmail(order, 'Store Administrator').catch(err => console.error('[Cancel Customer Email Error]:', err.message));
+      sendAdminOrderCancelledEmail(order, 'Store Administrator', false).catch(err => console.error('[Cancel Admin Email Error]:', err.message));
     }
 
     return order;
@@ -908,6 +913,10 @@ export class OrderService {
         actionUrl: '/my-orders'
       }).catch(err => console.error('[Customer Notification Error]:', err.message));
 
+      // Send Cancellation Emails to Customer & Admin
+      sendOrderCancelledEmail(order, 'Customer').catch(err => console.error('[Cancel Customer Email Error]:', err.message));
+      sendAdminOrderCancelledEmail(order, 'Customer', false).catch(err => console.error('[Cancel Admin Email Error]:', err.message));
+
       return {
         success: true,
         instant: true,
@@ -965,6 +974,9 @@ export class OrderService {
         data: { orderId: order.orderId },
         actionUrl: '/my-orders'
       }).catch(err => console.error('[Customer Notification Error]:', err.message));
+
+      // Email Admin of Cancellation Request
+      sendAdminOrderCancelledEmail(order, 'Customer', true).catch(err => console.error('[Cancel Request Admin Email Error]:', err.message));
 
       return {
         success: true,
@@ -1091,6 +1103,8 @@ export class OrderService {
         data: { orderId: order.orderId },
         actionUrl: '/my-orders'
       }).catch(err => console.error('[Customer Notification Error]:', err.message));
+
+      sendOrderCancelledEmail(order, 'Seller Approved').catch(err => console.error('[Cancel Approved Email Error]:', err.message));
 
       return { success: true, message: 'Cancellation approved. Order is now cancelled and stock restored.', order };
     }
