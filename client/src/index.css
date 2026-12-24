@@ -286,7 +286,7 @@
 }
 
 .animate-swap-progress {
-  animation: swapProgress 5000ms linear forwards;
+  animation: swapProgress 3000ms linear forwards;
 }
 
 @keyframes heroSlideFade {

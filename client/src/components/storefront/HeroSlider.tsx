@@ -8,9 +8,7 @@ import {
   Truck,
   Heart,
   ChevronLeft,
-  ChevronRight,
-  Pause,
-  Play
+  ChevronRight
 } from 'lucide-react';
 import { useCartStore } from '../../store/useCartStore';
 import { useCMSStore } from '../../store/useCMSStore';
@@ -198,20 +196,19 @@ export const HeroSlider: React.FC<HeroProps> = ({ onNavigate, products: propProd
   });
 
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
   const safeIndex = activeIndex >= heroProducts.length ? 0 : activeIndex;
   const current = heroProducts[safeIndex] || heroProducts[0];
 
-  // Automatic swap every 5 seconds (5000ms)
+  // Automatic swap every 3 seconds (3000ms)
   useEffect(() => {
-    if (isPaused || heroProducts.length <= 1) return;
+    if (heroProducts.length <= 1) return;
 
     const timer = setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % heroProducts.length);
-    }, 5000);
+    }, 3000);
 
     return () => clearInterval(timer);
-  }, [activeIndex, isPaused, heroProducts.length]);
+  }, [activeIndex, heroProducts.length]);
 
   const nextSlide = () => {
     setActiveIndex((prev) => (prev + 1) % heroProducts.length);
@@ -389,75 +386,34 @@ export const HeroSlider: React.FC<HeroProps> = ({ onNavigate, products: propProd
 
         </div>
 
-        {/* Bottom Carousel Controls: 3 Dots Indicators + 3-Second Countdown / Toggle */}
-        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-6 mt-6 sm:mt-10 pt-4 border-t border-white/10">
-
-          {/* Mobile Navigation Arrows */}
-          <div className="flex md:hidden items-center space-x-2">
-            <button
-              onClick={prevSlide}
-              aria-label="Previous Slide"
-              className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              onClick={nextSlide}
-              aria-label="Next Slide"
-              className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+        {/* Bottom Carousel Controls: Interactive Dots Indicators */}
+        {heroProducts.length > 1 && (
+          <div className="flex items-center justify-center mt-6 sm:mt-10 pt-4 border-t border-white/10">
+            <div className="flex items-center space-x-2.5">
+              {heroProducts.map((p, idx) => {
+                const isActive = activeIndex === idx;
+                return (
+                  <button
+                    key={p.id}
+                    onClick={() => setActiveIndex(idx)}
+                    aria-label={`Go to ${p.tabLabel}`}
+                    className={`h-2.5 rounded-full transition-all relative overflow-hidden ${isActive
+                      ? 'w-10 sm:w-14 bg-gold-500 shadow-glow-gold'
+                      : 'w-3 bg-white/25 hover:bg-white/50'
+                      }`}
+                  >
+                    {isActive && (
+                      <span
+                        key={`dot-progress-${activeIndex}`}
+                        className="absolute inset-0 bg-white/70 animate-swap-progress"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-
-          {/* 3 Interactive Dots with 3-Second Fill Indicator */}
-          <div className="flex items-center space-x-2.5">
-            {heroProducts.map((p, idx) => {
-              const isActive = activeIndex === idx;
-              return (
-                <button
-                  key={p.id}
-                  onClick={() => setActiveIndex(idx)}
-                  aria-label={`Go to ${p.tabLabel}`}
-                  className={`h-2.5 rounded-full transition-all relative overflow-hidden ${isActive
-                    ? 'w-10 sm:w-14 bg-gold-500 shadow-glow-gold'
-                    : 'w-3 bg-white/25 hover:bg-white/50'
-                    }`}
-                >
-                  {isActive && (
-                    <span
-                      key={`dot-progress-${activeIndex}-${isPaused ? 'paused' : 'running'}`}
-                      className={`absolute inset-0 bg-white/70 ${isPaused ? 'w-full' : 'animate-swap-progress'}`}
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* 5s Auto-Swap Live Status & Pause/Play Control */}
-          <button
-            onClick={() => setIsPaused(!isPaused)}
-            className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 transition"
-            title={isPaused ? "Click to resume 5-second auto rotation" : "Click to pause rotation"}
-          >
-            {isPaused ? (
-              <>
-                <Play className="w-3 h-3 text-gold-400 fill-current" />
-                <span>Paused (Click to Resume 5s Swap)</span>
-              </>
-            ) : (
-              <>
-                <Pause className="w-3 h-3 text-gold-400" />
-                <span className="flex items-center space-x-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
-                  <span>5s Auto-Swap Active</span>
-                </span>
-              </>
-            )}
-          </button>
-
-        </div>
+        )}
 
       </div>
     </section>
