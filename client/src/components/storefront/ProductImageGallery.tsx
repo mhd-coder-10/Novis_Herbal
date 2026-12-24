@@ -42,7 +42,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
   const fallbackImg = getFallbackProductImage(productName);
   const safeImages = images.filter(Boolean).length > 0 ? images.filter(Boolean) : [fallbackImg];
   const activeImage = safeImages[selectedIndex] || safeImages[0] || fallbackImg;
-  const activeImageUrl = getFullImageUrl(activeImage, productName);
+  const activeImageUrl = getFullImageUrl(activeImage, productName, 900);
 
   // Prevent background scrolling and body shift when modal is open
   useEffect(() => {
@@ -147,8 +147,10 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
                   aria-label={`View image ${idx + 1} of ${safeImages.length}`}
                 >
                   <img
-                    src={getFullImageUrl(img, productName)}
+                    src={getFullImageUrl(img, productName, 240)}
                     alt={`${productName} thumbnail ${idx + 1}`}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-contain"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = fallbackImg;
@@ -184,6 +186,8 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
               <img
                 src={activeImageUrl}
                 alt={productName}
+                fetchPriority="high"
+                decoding="async"
                 className="w-full h-full object-contain select-none transition-opacity duration-200"
                 onError={(e) => {
                   (e.target as HTMLImageElement).src = fallbackImg;
@@ -371,8 +375,9 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
               style={{ transform: `scale(${modalZoom})` }}
             >
               <img
-                src={activeImageUrl}
+                src={getFullImageUrl(activeImage, productName, 1600)}
                 alt={`${productName} slide ${selectedIndex + 1}`}
+                decoding="async"
                 className="max-h-[65vh] sm:max-h-[70vh] w-auto max-w-[85vw] sm:max-w-3xl object-contain rounded-xl select-none"
               />
             </div>
@@ -406,8 +411,10 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
                     }`}
                   >
                     <img
-                      src={getFullImageUrl(img)}
+                      src={getFullImageUrl(img, productName, 200)}
                       alt={`Thumbnail ${idx + 1}`}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-contain"
                     />
                   </button>

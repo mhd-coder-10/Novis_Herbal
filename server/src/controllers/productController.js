@@ -5,6 +5,7 @@ import { realtimeService } from '../services/realtimeService.js';
 export const getProducts = async (req, res) => {
   try {
     const result = await ProductService.listProducts(req.query);
+    res.set('Cache-Control', 'public, max-age=0, must-revalidate');
     res.json({ success: true, ...result });
   } catch (error) {
     res.status(error.statusCode || 500).json({ success: false, message: error.message });

@@ -7,12 +7,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Novis Herbal | Pure Ayurvedic Hair Care & Scalp Restoration</title>
     <meta name="description" content="Clinically proven Ayurvedic hair care solutions. Control hair fall in 14 days and eliminate stubborn dandruff with pure botanical extracts." />
+    <!-- Preconnect to external CDNs & API for faster first paint -->
+    <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
+    <link rel="dns-prefetch" href="https://res.cloudinary.com" />
+    <link rel="preconnect" href="https://novis-herbal-api.onrender.com" crossorigin />
+    <link rel="dns-prefetch" href="https://novis-herbal-api.onrender.com" />
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Razorpay Checkout SDK Script -->
-    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <!-- Razorpay Checkout SDK Script (deferred so initial page render is never blocked) -->
+    <script defer src="https://checkout.razorpay.com/v1/checkout.js"></script>
   </head>
   <body class="bg-cream-100 text-slate-800 antialiased">
     <div id="root"></div>

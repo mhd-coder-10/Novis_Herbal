@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ProductCard } from '../../components/common/ProductCard';
 import { StoreSelect } from '../../components/common/StoreSelect';
+import { useProductStore } from '../../store/useProductStore';
 import type { Product } from '../../types';
 import api from '../../services/api';
 import { SlidersHorizontal, Search, Sparkles } from 'lucide-react';
@@ -11,16 +12,43 @@ interface ShopPageProps {
   initialSearch?: string;
 }
 
+const filterAndSortProducts = (list: Product[], search: string, sort: string, onlyInStock: boolean) => {
+  const q = search.trim().toLowerCase();
+  const filtered = list.filter((p) => {
+    if (onlyInStock && p.stock <= 0) return false;
+    if (!q) return true;
+    return (
+      p.name?.toLowerCase().includes(q) ||
+      p.shortDescription?.toLowerCase().includes(q) ||
+      p.sku?.toLowerCase().includes(q)
+    );
+  });
+
+  const sorted = [...filtered];
+  if (sort === 'price-low') sorted.sort((a, b) => a.sellingPrice - b.sellingPrice);
+  else if (sort === 'price-high') sorted.sort((a, b) => b.sellingPrice - a.sellingPrice);
+  else if (sort === 'rating') sorted.sort((a, b) => (b.averageRating || 0) - (a.averageRating || 0));
+  else if (sort === 'popular') sorted.sort((a, b) => (b.numReviews || 0) - (a.numReviews || 0));
+  return sorted;
+};
+
 export const ShopPage: React.FC<ShopPageProps> = ({ onNavigate, initialSearch = '' }) => {
   const [searchParams] = useSearchParams();
   const querySearch = searchParams.get('search') || '';
   const effectiveInitial = initialSearch || querySearch;
 
-  const [products, setProducts] = useState<Product[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { products: cachedStoreProducts } = useProductStore();
   const [search, setSearch] = useState(effectiveInitial);
   const [selectedSort, setSelectedSort] = useState('popular');
   const [onlyInStock, setOnlyInStock] = useState(false);
+
+  const instantProducts = useMemo(
+    () => filterAndSortProducts(cachedStoreProducts, search, selectedSort, onlyInStock),
+    [cachedStoreProducts, search, selectedSort, onlyInStock]
+  );
+
+  const [products, setProducts] = useState<Product[]>(instantProducts);
+  const [isLoading, setIsLoading] = useState(instantProducts.length === 0);
 
   useEffect(() => {
     if (querySearch) {
@@ -29,8 +57,18 @@ export const ShopPage: React.FC<ShopPageProps> = ({ onNavigate, initialSearch = 
   }, [querySearch]);
 
   useEffect(() => {
+    if (instantProducts.length > 0) {
+      setProducts(instantProducts);
+      setIsLoading(false);
+    }
+  }, [instantProducts]);
+
+  useEffect(() => {
+    let isMounted = true;
     const fetchProducts = async () => {
-      setIsLoading(true);
+      if (instantProducts.length === 0) {
+        setIsLoading(true);
+      }
       try {
         const params: any = {
           sort: selectedSort,
@@ -38,13 +76,13 @@ export const ShopPage: React.FC<ShopPageProps> = ({ onNavigate, initialSearch = 
           inStock: onlyInStock ? 'true' : undefined
         };
         const res = await api.get('/products', { params });
-        if (res.data?.success) {
+        if (isMounted && res.data?.success) {
           setProducts(res.data.products);
         }
       } catch (err) {
         console.error(err);
       } finally {
-        setIsLoading(false);
+        if (isMounted) setIsLoading(false);
       }
     };
     fetchProducts();
@@ -55,6 +93,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ onNavigate, initialSearch = 
     };
     window.addEventListener('novise:product-updated', handleLiveProductUpdate);
     return () => {
+      isMounted = false;
       window.removeEventListener('novise:product-updated', handleLiveProductUpdate);
     };
   }, [search, selectedSort, onlyInStock]);

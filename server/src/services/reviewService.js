@@ -11,7 +11,8 @@ export class ReviewService {
       .populate('product', 'name slug images sellingPrice volumeText')
       .populate('user', 'name avatar')
       .sort({ rating: -1, createdAt: -1 })
-      .limit(Number(limit) || 6);
+      .limit(Number(limit) || 6)
+      .lean();
   }
 
   // Get approved reviews for a specific product
@@ -21,7 +22,8 @@ export class ReviewService {
       isApproved: true
     })
       .populate('user', 'name avatar')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
   }
 
   // Get all reviews written by the logged in user

@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import { useCartStore } from '../../store/useCartStore';
 import { useCMSStore } from '../../store/useCMSStore';
-import api, { getFullImageUrl, getFallbackProductImage } from '../../services/api';
+import { useProductStore } from '../../store/useProductStore';
+import { getFullImageUrl, getFallbackProductImage } from '../../services/api';
 import type { Product } from '../../types';
 
 interface HeroProps {
@@ -25,7 +26,7 @@ interface HeroProps {
 export const HeroSlider: React.FC<HeroProps> = ({ onNavigate, products: propProducts }) => {
   const { addItem } = useCartStore();
   const { cms, fetchCMS } = useCMSStore();
-  const [liveProducts, setLiveProducts] = useState<Product[]>(propProducts || []);
+  const { products: storeProducts, fetchProducts } = useProductStore();
 
   useEffect(() => {
     if (!cms) {
@@ -34,27 +35,12 @@ export const HeroSlider: React.FC<HeroProps> = ({ onNavigate, products: propProd
   }, [cms, fetchCMS]);
 
   useEffect(() => {
-    const refreshLiveProducts = () => {
-      api.get('/products')
-        .then((res) => {
-          if (res.data?.success && res.data.products?.length > 0) {
-            setLiveProducts(res.data.products);
-          }
-        })
-        .catch(console.error);
-    };
-
-    if (propProducts && propProducts.length > 0) {
-      setLiveProducts(propProducts);
-    } else {
-      refreshLiveProducts();
+    if ((!propProducts || propProducts.length === 0) && storeProducts.length === 0) {
+      fetchProducts();
     }
+  }, [propProducts, storeProducts.length, fetchProducts]);
 
-    window.addEventListener('novise:product-updated', refreshLiveProducts);
-    return () => {
-      window.removeEventListener('novise:product-updated', refreshLiveProducts);
-    };
-  }, [propProducts]);
+  const liveProducts = (propProducts && propProducts.length > 0) ? propProducts : storeProducts;
 
   // Match live product from DB
   const comboDb = liveProducts.find(p => p.isCombo || p.slug.includes('combo') || p.sku.includes('CMB') || p.name.toLowerCase().includes('combo'));
@@ -293,8 +279,10 @@ export const HeroSlider: React.FC<HeroProps> = ({ onNavigate, products: propProd
             {/* Product Centerpiece */}
             <div className="relative w-full max-w-[320px] sm:max-w-md aspect-[4/3.6] sm:aspect-square rounded-2xl sm:rounded-3xl overflow-hidden border-2 border-gold-500/40 shadow-2xl bg-forest-900 group">
               <img
-                src={getFullImageUrl(current.image)}
+                src={getFullImageUrl(current.image, current.slug, 900)}
                 alt={current.title}
+                fetchPriority="high"
+                decoding="async"
                 className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
                 onError={(e) => {
                   const target = e.target as HTMLImageElement;

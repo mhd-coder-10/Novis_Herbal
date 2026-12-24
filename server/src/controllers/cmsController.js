@@ -5,6 +5,7 @@ import { realtimeService } from '../services/realtimeService.js';
 export const getCMS = async (req, res) => {
   try {
     const cms = await CMSService.getCMSData();
+    res.set('Cache-Control', 'public, max-age=0, must-revalidate');
     res.json({ success: true, cms });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

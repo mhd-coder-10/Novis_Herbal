@@ -43,8 +43,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onNavigate })
       {/* Product Image Frame */}
       <div className="relative aspect-[4/3.8] overflow-hidden bg-[#FAF8F5]">
         <img
-          src={getFullImageUrl(product.images?.[0], product.slug || product.name)}
+          src={getFullImageUrl(product.images?.[0], product.slug || product.name, 700)}
           alt={product.name}
+          loading="lazy"
+          decoding="async"
           className="w-full h-full object-cover object-center group-hover:scale-108 transition-transform duration-700 ease-out"
           onError={(e) => {
             const target = e.target as HTMLImageElement;

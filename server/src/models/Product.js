@@ -62,7 +62,7 @@ productSchema.pre('save', function(next) {
   next();
 });
 
-productSchema.index({ isActive: 1, createdAt: -1 });
+productSchema.index({ isPublished: 1, numReviews: -1, createdAt: -1 });
 productSchema.index({ category: 1 });
 productSchema.index({ stock: 1 });
 

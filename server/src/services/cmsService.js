@@ -2,9 +2,10 @@ import CMS from '../models/CMS.js';
 
 export class CMSService {
   static async getOrCreateCMS() {
-    let cms = await CMS.findOne({ key: 'global_cms' });
+    let cms = await CMS.findOne({ key: 'global_cms' }).lean();
     if (!cms) {
-      cms = await CMS.create({ key: 'global_cms' });
+      const created = await CMS.create({ key: 'global_cms' });
+      cms = created.toObject();
     }
     return cms;
   }

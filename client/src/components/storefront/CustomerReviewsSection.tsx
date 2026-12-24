@@ -105,10 +105,27 @@ const DEFAULT_FALLBACK_REVIEWS = [
   }
 ];
 
+const REVIEWS_CACHE_KEY = 'novise_featured_reviews_v1';
+
+const readCachedReviews = (): any[] => {
+  if (typeof window === 'undefined') return DEFAULT_FALLBACK_REVIEWS;
+  try {
+    const raw = localStorage.getItem(REVIEWS_CACHE_KEY);
+    if (!raw) return DEFAULT_FALLBACK_REVIEWS;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed?.reviews) && parsed.reviews.length > 0) {
+      return parsed.reviews;
+    }
+  } catch {
+    // ignore corrupt cache
+  }
+  return DEFAULT_FALLBACK_REVIEWS;
+};
+
 export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({ onNavigate }) => {
   const { cms } = useCMSStore();
-  const [reviews, setReviews] = useState<any[]>(DEFAULT_FALLBACK_REVIEWS);
-  const [isLoading, setIsLoading] = useState(true);
+  const [reviews, setReviews] = useState<any[]>(() => readCachedReviews());
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -137,8 +154,9 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({ 
           });
 
           if (isMounted) {
+            let finalReviews = apiReviews;
             if (apiReviews.length >= 6) {
-              setReviews(apiReviews.slice(0, 6));
+              finalReviews = apiReviews.slice(0, 6);
             } else {
               // Merge API reviews with default fallback reviews to always guarantee 6 top reviews
               const merged = [...apiReviews];
@@ -148,7 +166,13 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({ 
                   merged.push(fb);
                 }
               }
-              setReviews(merged.slice(0, 6));
+              finalReviews = merged.slice(0, 6);
+            }
+            setReviews(finalReviews);
+            try {
+              localStorage.setItem(REVIEWS_CACHE_KEY, JSON.stringify({ reviews: finalReviews, cachedAt: Date.now() }));
+            } catch {
+              // ignore storage quota errors
             }
           }
         }
@@ -251,8 +275,10 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({ 
                               className="w-10 h-10 rounded-lg overflow-hidden border border-stone-200 bg-stone-100 shrink-0"
                             >
                               <img
-                                src={getFullImageUrl(typeof m === 'string' ? m : m.url)}
+                                src={getFullImageUrl(typeof m === 'string' ? m : m.url, undefined, 240)}
                                 alt="Review media"
+                                loading="lazy"
+                                decoding="async"
                                 className="w-full h-full object-cover"
                               />
                             </div>
@@ -273,8 +299,10 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({ 
                         <div className="flex items-center space-x-2">
                           {r.customerAvatar ? (
                             <img
-                              src={getFullImageUrl(r.customerAvatar)}
+                              src={getFullImageUrl(r.customerAvatar, undefined, 120)}
                               alt={r.customerName}
+                              loading="lazy"
+                              decoding="async"
                               className="w-7 h-7 rounded-full object-cover border border-stone-200"
                             />
                           ) : (

@@ -1,38 +1,49 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { Navbar } from './components/common/Navbar';
 import { Footer } from './components/common/Footer';
 import { MobileBottomNav } from './components/common/MobileBottomNav';
 import { ToastContainer } from './components/common/ToastContainer';
 
-// Storefront Pages
+// Core Storefront Pages (Eagerly loaded for instant first-visit navigation)
 import { HomePage } from './pages/storefront/HomePage';
 import { ShopPage } from './pages/storefront/ShopPage';
 import { ProductDetailPage } from './pages/storefront/ProductDetailPage';
 import { CartPage } from './pages/storefront/CartPage';
-import { CheckoutPage } from './pages/storefront/CheckoutPage';
-import { OrderSuccessPage } from './pages/storefront/OrderSuccessPage';
-import { PolicyPage } from './pages/storefront/PolicyPage';
-import { CustomerLoginPage } from './pages/storefront/CustomerLoginPage';
-import { MyOrdersPage } from './pages/storefront/MyOrdersPage';
-import { WishlistPage } from './pages/storefront/WishlistPage';
-import { ProfilePage } from './pages/storefront/ProfilePage';
-import { MarketplacesPage } from './pages/storefront/MarketplacesPage';
 
-// Admin Pages
-import { AdminLoginPage } from './pages/admin/AdminLoginPage';
-import { AdminLayout } from './pages/admin/AdminLayout';
-import { AdminDashboard } from './pages/admin/AdminDashboard';
-import { AdminProducts } from './pages/admin/AdminProducts';
-import { AdminOrders } from './pages/admin/AdminOrders';
-import { AdminCustomers } from './pages/admin/AdminCustomers';
-import { AdminCMS } from './pages/admin/AdminCMS';
-import { AdminReviews } from './pages/admin/AdminReviews';
-import { AdminCredentials } from './pages/admin/AdminCredentials';
-import { AdminSettings } from './pages/admin/AdminSettings';
-import { AdminFinance } from './pages/admin/AdminFinance';
-import { AdminNotifications } from './pages/admin/AdminNotifications';
-import { AdminMarketplaces } from './pages/admin/AdminMarketplaces';
+// Secondary Storefront Pages (Lazy-loaded so initial mobile bundle stays ultra-light)
+const CheckoutPage = lazy(() => import('./pages/storefront/CheckoutPage').then(m => ({ default: m.CheckoutPage })));
+const OrderSuccessPage = lazy(() => import('./pages/storefront/OrderSuccessPage').then(m => ({ default: m.OrderSuccessPage })));
+const PolicyPage = lazy(() => import('./pages/storefront/PolicyPage').then(m => ({ default: m.PolicyPage })));
+const CustomerLoginPage = lazy(() => import('./pages/storefront/CustomerLoginPage').then(m => ({ default: m.CustomerLoginPage })));
+const MyOrdersPage = lazy(() => import('./pages/storefront/MyOrdersPage').then(m => ({ default: m.MyOrdersPage })));
+const WishlistPage = lazy(() => import('./pages/storefront/WishlistPage').then(m => ({ default: m.WishlistPage })));
+const ProfilePage = lazy(() => import('./pages/storefront/ProfilePage').then(m => ({ default: m.ProfilePage })));
+const MarketplacesPage = lazy(() => import('./pages/storefront/MarketplacesPage').then(m => ({ default: m.MarketplacesPage })));
+
+// Admin Pages (Lazy-loaded so customers never download heavy Admin panel bundles)
+const AdminLoginPage = lazy(() => import('./pages/admin/AdminLoginPage').then(m => ({ default: m.AdminLoginPage })));
+const AdminLayout = lazy(() => import('./pages/admin/AdminLayout').then(m => ({ default: m.AdminLayout })));
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
+const AdminProducts = lazy(() => import('./pages/admin/AdminProducts').then(m => ({ default: m.AdminProducts })));
+const AdminOrders = lazy(() => import('./pages/admin/AdminOrders').then(m => ({ default: m.AdminOrders })));
+const AdminCustomers = lazy(() => import('./pages/admin/AdminCustomers').then(m => ({ default: m.AdminCustomers })));
+const AdminCMS = lazy(() => import('./pages/admin/AdminCMS').then(m => ({ default: m.AdminCMS })));
+const AdminReviews = lazy(() => import('./pages/admin/AdminReviews').then(m => ({ default: m.AdminReviews })));
+const AdminCredentials = lazy(() => import('./pages/admin/AdminCredentials').then(m => ({ default: m.AdminCredentials })));
+const AdminSettings = lazy(() => import('./pages/admin/AdminSettings').then(m => ({ default: m.AdminSettings })));
+const AdminFinance = lazy(() => import('./pages/admin/AdminFinance').then(m => ({ default: m.AdminFinance })));
+const AdminNotifications = lazy(() => import('./pages/admin/AdminNotifications').then(m => ({ default: m.AdminNotifications })));
+const AdminMarketplaces = lazy(() => import('./pages/admin/AdminMarketplaces').then(m => ({ default: m.AdminMarketplaces })));
+
+const RouteLoadingFallback: React.FC<{ dark?: boolean }> = ({ dark = false }) => (
+  <div className={`min-h-[55vh] flex items-center justify-center ${dark ? 'min-h-screen bg-slate-900' : ''}`}>
+    <div className="flex flex-col items-center space-y-3">
+      <div className={`w-8 h-8 border-2 rounded-full animate-spin ${dark ? 'border-amber-400 border-t-transparent' : 'border-forest-900 border-t-transparent'}`} />
+      <p className={`text-xs font-medium ${dark ? 'text-slate-400 font-mono' : 'text-slate-500'}`}>Loading...</p>
+    </div>
+  </div>
+);
 
 // Global Stores
 import { useAuthStore } from './store/useAuthStore';
@@ -110,9 +121,9 @@ export function App() {
   const { fetchProducts } = useProductStore();
 
   useEffect(() => {
-    loadUser();
     fetchCMS();
     fetchProducts();
+    loadUser();
     // Initialize full real-time synchronization engine across tabs & devices
     const cleanupRealtime = initRealtimeSync();
     return () => {
@@ -225,10 +236,12 @@ export function App() {
       return (
         <>
           <ToastContainer />
-          <AdminLoginPage
-            onSuccess={() => navigate('/admin/dashboard')}
-            onBackToStore={() => navigate('/')}
-          />
+          <Suspense fallback={<RouteLoadingFallback dark />}>
+            <AdminLoginPage
+              onSuccess={() => navigate('/admin/dashboard')}
+              onBackToStore={() => navigate('/')}
+            />
+          </Suspense>
         </>
       );
     }
@@ -236,40 +249,42 @@ export function App() {
     return (
       <>
         <ToastContainer />
-        <AdminLayout
-          currentTab={adminTab}
-          onSelectTab={handleSelectAdminTab}
-          onExitToStore={() => navigate('/')}
-        >
-          {adminTab === 'dashboard' && (
-            <AdminDashboard
-              onNavigateToTab={handleSelectAdminTab}
-              onNavigateToOrder={handleNavigateToOrder}
-            />
-          )}
-          {adminTab === 'products' && <AdminProducts />}
-          {adminTab === 'orders' && (
-            <AdminOrders
-              initialOrderId={adminParam}
-              onSelectOrder={handleNavigateToOrder}
-              onClearInitialOrder={() => navigate('/admin/orders')}
-            />
-          )}
-          {adminTab === 'customers' && (
-            <AdminCustomers
-              initialCustomerId={adminParam}
-              onSelectCustomer={handleSelectCustomer}
-              onNavigateToOrder={handleNavigateToOrder}
-            />
-          )}
-          {adminTab === 'finance' && <AdminFinance />}
-          {adminTab === 'cms' && <AdminCMS />}
-          {adminTab === 'reviews' && <AdminReviews />}
-          {adminTab === 'notifications' && <AdminNotifications />}
-          {adminTab === 'marketplaces' && <AdminMarketplaces />}
-          {adminTab === 'credentials' && <AdminCredentials />}
-          {adminTab === 'settings' && <AdminSettings />}
-        </AdminLayout>
+        <Suspense fallback={<RouteLoadingFallback dark />}>
+          <AdminLayout
+            currentTab={adminTab}
+            onSelectTab={handleSelectAdminTab}
+            onExitToStore={() => navigate('/')}
+          >
+            {adminTab === 'dashboard' && (
+              <AdminDashboard
+                onNavigateToTab={handleSelectAdminTab}
+                onNavigateToOrder={handleNavigateToOrder}
+              />
+            )}
+            {adminTab === 'products' && <AdminProducts />}
+            {adminTab === 'orders' && (
+              <AdminOrders
+                initialOrderId={adminParam}
+                onSelectOrder={handleNavigateToOrder}
+                onClearInitialOrder={() => navigate('/admin/orders')}
+              />
+            )}
+            {adminTab === 'customers' && (
+              <AdminCustomers
+                initialCustomerId={adminParam}
+                onSelectCustomer={handleSelectCustomer}
+                onNavigateToOrder={handleNavigateToOrder}
+              />
+            )}
+            {adminTab === 'finance' && <AdminFinance />}
+            {adminTab === 'cms' && <AdminCMS />}
+            {adminTab === 'reviews' && <AdminReviews />}
+            {adminTab === 'notifications' && <AdminNotifications />}
+            {adminTab === 'marketplaces' && <AdminMarketplaces />}
+            {adminTab === 'credentials' && <AdminCredentials />}
+            {adminTab === 'settings' && <AdminSettings />}
+          </AdminLayout>
+        </Suspense>
       </>
     );
   }
@@ -279,10 +294,12 @@ export function App() {
     return (
       <>
         <ToastContainer />
-        <AdminLoginPage
-          onSuccess={() => navigate('/admin/dashboard')}
-          onBackToStore={() => navigate('/')}
-        />
+        <Suspense fallback={<RouteLoadingFallback dark />}>
+          <AdminLoginPage
+            onSuccess={() => navigate('/admin/dashboard')}
+            onBackToStore={() => navigate('/')}
+          />
+        </Suspense>
       </>
     );
   }
@@ -302,68 +319,70 @@ export function App() {
 
       {/* Main Page Body: SPA Routing Container */}
       <main className="flex-1 pb-16 lg:pb-0">
-        <Routes>
-          <Route path="/" element={<HomePage onNavigate={handleNavigate} />} />
-          <Route path="/shop" element={<ShopPage onNavigate={handleNavigate} initialSearch={pageParam} />} />
-          <Route
-            path="/product/:slug"
-            element={
-              <ProductDetailPage
-                onNavigate={handleNavigate}
-                onDirectCheckout={() => handleNavigate('checkout')}
-              />
-            }
-          />
-          <Route
-            path="/product"
-            element={
-              <ProductDetailPage
-                slug="novise-hair-oil-shampoo-combo"
-                onNavigate={handleNavigate}
-                onDirectCheckout={() => handleNavigate('checkout')}
-              />
-            }
-          />
-          <Route path="/cart" element={<CartPage onNavigate={handleNavigate} />} />
-          <Route
-            path="/checkout"
-            element={
-              <CheckoutPage
-                onOrderSuccess={(orderId) => handleNavigate('order-success', orderId)}
-                onBackToCart={() => handleNavigate('cart')}
-              />
-            }
-          />
-          <Route path="/order-success/:orderId" element={<OrderSuccessPage onNavigate={handleNavigate} />} />
-          <Route path="/order-success" element={<OrderSuccessPage onNavigate={handleNavigate} />} />
-          <Route path="/track-order/*" element={<Navigate to="/my-orders" replace />} />
-          <Route path="/track-order" element={<Navigate to="/my-orders" replace />} />
-          <Route path="/about-us" element={<PolicyPage policyType="aboutUs" onNavigate={handleNavigate} />} />
-          <Route path="/policy/:policyType" element={<PolicyPage onNavigate={handleNavigate} />} />
-          <Route path="/policy" element={<PolicyPage policyType="aboutUs" onNavigate={handleNavigate} />} />
-          <Route path="/wishlist" element={<WishlistPage onNavigate={handleNavigate} />} />
-          <Route
-            path="/login"
-            element={
-              <CustomerLoginPage
-                onSuccess={() => {
-                  const redirect = new URLSearchParams(location.search).get('redirect');
-                  if (redirect) {
-                    navigate(redirect);
-                  } else {
-                    handleNavigate('home');
-                  }
-                }}
-                onAdminSwitch={() => handleNavigate('admin-login')}
-              />
-            }
-          />
-          <Route path="/my-orders" element={<MyOrdersPage onNavigate={handleNavigate} />} />
-          <Route path="/profile" element={<ProfilePage onNavigate={handleNavigate} />} />
-          <Route path="/marketplaces" element={<MarketplacesPage onNavigate={handleNavigate} />} />
-          {/* Catch-all fallback: redirect to home */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <Routes>
+            <Route path="/" element={<HomePage onNavigate={handleNavigate} />} />
+            <Route path="/shop" element={<ShopPage onNavigate={handleNavigate} initialSearch={pageParam} />} />
+            <Route
+              path="/product/:slug"
+              element={
+                <ProductDetailPage
+                  onNavigate={handleNavigate}
+                  onDirectCheckout={() => handleNavigate('checkout')}
+                />
+              }
+            />
+            <Route
+              path="/product"
+              element={
+                <ProductDetailPage
+                  slug="novise-hair-oil-shampoo-combo"
+                  onNavigate={handleNavigate}
+                  onDirectCheckout={() => handleNavigate('checkout')}
+                />
+              }
+            />
+            <Route path="/cart" element={<CartPage onNavigate={handleNavigate} />} />
+            <Route
+              path="/checkout"
+              element={
+                <CheckoutPage
+                  onOrderSuccess={(orderId) => handleNavigate('order-success', orderId)}
+                  onBackToCart={() => handleNavigate('cart')}
+                />
+              }
+            />
+            <Route path="/order-success/:orderId" element={<OrderSuccessPage onNavigate={handleNavigate} />} />
+            <Route path="/order-success" element={<OrderSuccessPage onNavigate={handleNavigate} />} />
+            <Route path="/track-order/*" element={<Navigate to="/my-orders" replace />} />
+            <Route path="/track-order" element={<Navigate to="/my-orders" replace />} />
+            <Route path="/about-us" element={<PolicyPage policyType="aboutUs" onNavigate={handleNavigate} />} />
+            <Route path="/policy/:policyType" element={<PolicyPage onNavigate={handleNavigate} />} />
+            <Route path="/policy" element={<PolicyPage policyType="aboutUs" onNavigate={handleNavigate} />} />
+            <Route path="/wishlist" element={<WishlistPage onNavigate={handleNavigate} />} />
+            <Route
+              path="/login"
+              element={
+                <CustomerLoginPage
+                  onSuccess={() => {
+                    const redirect = new URLSearchParams(location.search).get('redirect');
+                    if (redirect) {
+                      navigate(redirect);
+                    } else {
+                      handleNavigate('home');
+                    }
+                  }}
+                  onAdminSwitch={() => handleNavigate('admin-login')}
+                />
+              }
+            />
+            <Route path="/my-orders" element={<MyOrdersPage onNavigate={handleNavigate} />} />
+            <Route path="/profile" element={<ProfilePage onNavigate={handleNavigate} />} />
+            <Route path="/marketplaces" element={<MarketplacesPage onNavigate={handleNavigate} />} />
+            {/* Catch-all fallback: redirect to home */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </main>
 
       {/* Dynamic Footer */}

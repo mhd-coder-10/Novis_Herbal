@@ -5,6 +5,7 @@ import type { Product, Review, ReviewMedia } from '../../types';
 import { useCartStore } from '../../store/useCartStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useWishlistStore } from '../../store/useWishlistStore';
+import { useProductStore } from '../../store/useProductStore';
 import { getFullImageUrl } from '../../services/api';
 import api from '../../services/api';
 import { toast } from '../../store/useToastStore';
@@ -28,10 +29,15 @@ export const ProductDetailPage: React.FC<ProductDetailProps> = ({ slug, onNaviga
   const { isAuthenticated, user } = useAuthStore();
   const { toggleWishlist, isInWishlist } = useWishlistStore();
 
-  const [product, setProduct] = useState<Product | null>(null);
+  const { products: cachedStoreProducts } = useProductStore();
+  const initialCachedProduct = cachedStoreProducts.find(
+    (p) => p.slug === activeSlug || p._id === activeSlug
+  ) || null;
+
+  const [product, setProduct] = useState<Product | null>(initialCachedProduct);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(!initialCachedProduct);
 
   // Pincode checker state
   const [pincode, setPincode] = useState('');
@@ -48,8 +54,18 @@ export const ProductDetailPage: React.FC<ProductDetailProps> = ({ slug, onNaviga
   const inWishlist = product ? isInWishlist(product._id) : false;
 
   useEffect(() => {
+    const cachedMatch = useProductStore.getState().products.find(
+      (p) => p.slug === activeSlug || p._id === activeSlug
+    );
+    if (cachedMatch) {
+      setProduct(cachedMatch);
+      setIsLoading(false);
+    }
+
     const fetchProduct = async () => {
-      setIsLoading(true);
+      if (!cachedMatch) {
+        setIsLoading(true);
+      }
       try {
         const res = await api.get(`/products/${activeSlug}`);
         if (res.data?.success) {

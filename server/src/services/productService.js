@@ -67,7 +67,8 @@ export class ProductService {
         .populate('category', 'name slug')
         .sort(sortOption)
         .skip(skip)
-        .limit(Number(limit)),
+        .limit(Number(limit))
+        .lean(),
       Product.countDocuments(query)
     ]);
 
@@ -83,10 +84,10 @@ export class ProductService {
     let product;
 
     if (slugOrId.match(/^[0-9a-fA-F]{24}$/)) {
-      product = await Product.findById(slugOrId).populate('category');
+      product = await Product.findById(slugOrId).populate('category').lean();
     }
     if (!product) {
-      product = await Product.findOne({ slug: slugOrId }).populate('category');
+      product = await Product.findOne({ slug: slugOrId }).populate('category').lean();
     }
 
     if (!product) {
@@ -98,7 +99,7 @@ export class ProductService {
     const relatedProducts = await Product.find({
       _id: { $ne: product._id },
       isPublished: true
-    }).limit(3);
+    }).limit(3).lean();
 
     return { product, relatedProducts };
   }
